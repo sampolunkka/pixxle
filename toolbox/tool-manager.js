@@ -1,5 +1,8 @@
-class ToolManager {
-    constructor() {
+export default class ToolManager {
+    constructor(workspace, colorPalette) {
+        this.workspace = workspace;
+        this.colorPalette = colorPalette;
+
         this.tools = null;
     }
 
@@ -34,12 +37,19 @@ class ToolManager {
         document.getElementById('tool-shape').value = shape;
     }
 
-    useActiveTool(workspace, x, y, colorPalette) {
-        this.getActiveTool().use(workspace, x, y, colorPalette);
+    onPointerDown(e, coords) {
+        this.getActiveTool().onPointerDown(this.workspace, coords.x, coords.y, this.colorPalette);
+        this.workspace.update();
     }
 
-    hoverActiveTool(layer, x, y, colorPalette) {
-        this.getActiveTool().drawOverlay(layer, x, y, colorPalette);
+    onPointerMove(e, coords) {
+        this.getActiveTool().onPointerMove(this.workspace, coords.x, coords.y, this.colorPalette);
+        this.workspace.update();
+    }
+
+    onPointerUp(e, coords) {
+        this.getActiveTool().onPointerUp(this.workspace, coords.x, coords.y, this.colorPalette);
+        this.workspace.update();
     }
 
     setActiveToolSize(size) {
@@ -54,5 +64,3 @@ class ToolManager {
         return this.tools[this.activeToolName];
     }
 }
-
-export const toolManager = new ToolManager();

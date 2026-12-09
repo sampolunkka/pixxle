@@ -7,6 +7,8 @@ export class PencilTool extends Tool {
         super('Pencil');
         this.shape = Shape.SQUARE;
         this.size = 1;
+
+        this.drawing = false;
     }
 
     getShape() {
@@ -17,23 +19,37 @@ export class PencilTool extends Tool {
         this.shape = shape;
     }
 
-    use(workspace, x, y, colorPalette) {
-        const layer = workspace.getActiveLayer();
-        const color = colorPalette.getPrimaryColor();
-
-        if (color === null) return;
-
-        const pixels = shapePixels(x, y, color, this.shape, this.size)
-
-        layer.draw(pixels);
+    onPointerDown(workspace, x, y, colorPalette) {
+        this.drawing = true;
+        this.resetInterpolation();
+        this.drawInterpolated(workspace, x, y, colorPalette);
     }
 
-    drawOverlay(layer, x, y, colorPalette) {
-        let color = colorPalette.getPrimaryColor();
+    onPointerMove(workspace, x, y, colorPalette) {
+        const color = colorPalette.getPrimaryColor();
         if (color === null) return;
 
-        const pixels = shapePixels(x, y, color, this.shape, this.size)
+        if (this.drawing) {
+            this.drawInterpolated(workspace, x, y, colorPalette);
+        } else {
+            const layer = workspace.getActiveLayer();
+            layer.stage(shapePixels(x, y, color, this.shape, this.size));
+        }
+    }
 
-        layer.stage(pixels);
+    onPointerUp() {
+        this.drawing = false;
+        this.resetInterpolation();
+    }
+
+    drawInterpolated(workspace, x, y, colorPalette) {
+        const color = colorPalette.getPrimaryColor();
+        if (color === null) return;
+
+        const layer = workspace.getActiveLayer();
+
+        this.interpolateTo(x, y, (px, py) => {
+            layer.draw(shapePixels(px, py, color, this.shape, this.size));
+        });
     }
 }

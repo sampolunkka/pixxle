@@ -1,5 +1,6 @@
 :root {
     --side-gap: 12px;
+    --top-gap: 12px;
     --top-bar-height: 56px;
     --ui-bg-gradient: linear-gradient(to bottom right, #4a4a4a, #3d3d3d);
 
@@ -85,6 +86,34 @@ label {
     font-size: 14px;
 }
 
+.context-top-left {
+    position: absolute;
+    left: var(--side-gap);
+    top: var(--top-gap);
+    z-index: 999;
+}
+
+.context-top-right {
+    position: absolute;
+    right: var(--side-gap);
+    top: var(--top-gap);
+    z-index: 999;
+}
+
+.context-bottom-left {
+    position: absolute;
+    left: var(--side-gap);
+    bottom: var(--top-gap);
+    z-index: 999;
+}
+
+.context-bottom-right {
+    position: absolute;
+    right: var(--side-gap);
+    bottom: var(--top-gap);
+    z-index: 999;
+}
+
 .top-bar {
     position: fixed;
     top: 12px;
@@ -102,34 +131,6 @@ label {
     z-index: 1000;
     transition: width 600ms ease;
     gap: 8px;
-}
-
-/*
-.top-bar {
-    background: var(--background-secondary);
-    top: 0;
-    left: 0;
-    right: 0;
-    transform: none;
-    justify-content: space-between;
-    padding: 8px 12px;
-    z-index: 1100;
-    border: 1px solid var(--border-primary);
-    box-shadow: var(--shadow-lg);
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    position: absolute;
-}
-*
- */
-
-.top-bar .top-bar-left,
-.top-bar .top-bar-center,
-.top-bar .top-bar-right {
-    display: flex;
-    gap: 8px;
-    align-items: center;
 }
 
 .inline-setup {
@@ -175,7 +176,7 @@ label {
     left: var(--side-gap);
 }
 
-.panel-tools, .panel-color, .panel-document-settings {
+.panel-document-settings {
     width: 140px;
     padding: 12px;
     flex-direction: column;
@@ -451,7 +452,7 @@ label {
     align-items: stretch;
 }
 
-.modal-document-setup {
+.modal-default {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -466,7 +467,13 @@ label {
     color: var(--text-secondary);
 }
 
-.modal-workspace-setup-row {
+#download-form {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.modal-default-row {
     display: flex;
     gap: 12px;
     width: 100%;
@@ -474,7 +481,7 @@ label {
     align-items: center;
 }
 
-.modal-workspace-setup-row input[type="number"] {
+.modal-default-row input[type="number"] {
     width: 80px;
     padding: 6px 8px;
     border-radius: 6px;
@@ -485,7 +492,7 @@ label {
     appearance: none;
 }
 
-.modal-workspace-setup-row input[type="checkbox"] {
+.modal-default-row input[type="checkbox"] {
     width: 16px;
     height: 16px;
 }
@@ -494,8 +501,17 @@ label {
     padding: 8px 14px;
     border-radius: 6px;
     border: 1px solid var(--border-secondary);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--background-tertiary);
     color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.button-secondary {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-secondary);
+    background: var(--background-tertiary);
+    color: var(--text-primary);
     cursor: pointer;
 }
 
