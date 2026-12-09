@@ -19,16 +19,22 @@ export class LayerRenderer {
         }
     }
 
-    render() {
+    render({force = false}) {
         const width = this.layer.width;
         const committed = this.layer.model.pixels;
         const staged = this.layer.overlay.pixels;
 
+        let dirty;
         // Render only dirty pixels
-        const dirty = new Set([
-            ...this.layer.model.dirtyPixels,
-            ...this.layer.overlay.dirtyPixels
-        ]);
+        if (!force) {
+            dirty = new Set([
+                ...this.layer.model.dirtyPixels,
+                ...this.layer.overlay.dirtyPixels
+            ]);
+        } else {
+            // Force render all
+            dirty = new Set(Array.from({length: width * this.layer.height}, (_, i) => i))
+        }
 
         let iterations = 0;
         for (const i of dirty) {

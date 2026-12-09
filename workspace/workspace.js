@@ -4,8 +4,12 @@ export class Workspace {
     constructor() {
         this.width = null;
         this.height = null;
+
         this.layers = [];
+        this.activeLayerIdx = 0;
+
         this.actionStack = [];
+        this.actionIndex = -1;
     }
 
     init(width, height, canvasElements) {
@@ -81,13 +85,63 @@ export class Workspace {
         const activeLayer = this.getActiveLayer();
         if (!activeLayer) return;
 
-        activeLayer.commit();
+        const delta = activeLayer.commit();
+        if (delta.length === 0) return;
+
+        // Discard redo history
+        this.actionStack.length = this.actionIndex + 1;
+
+        this.actionStack.push({
+            type: 'commit',
+            layerId: this.activeLayerIdx,
+            delta
+        });
+
+        this.actionIndex++;
+        console.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex);
+    }
+
+    //TODO: Determine if need own handler for undo/redo
+    undo() {
+        if (this.actionIndex < 0) return;
+
+        const action = this.actionStack[this.actionIndex];
+
+        console.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex, 'action', action);
+
+        // TODO: Refactor
+        if (action.type === 'commit') {
+            const layer = this.layers[action.layerId];
+            layer.clearStaged();
+            layer.stage(action.delta.before);
+            layer.commit();
+            layer.render({force: true}); // TODO: Fix dirtying and/or overlay and remove force
+        }
+
+        this.actionIndex--;
+    }
+
+    //TODO: Determine if need own handler for undo/redo
+    redo() {
+        if (this.actionIndex >= this.actionStack.length - 1) return;
+        this.actionIndex++;
+
+        const action = this.actionStack[this.actionIndex];
+
+        // TODO: Refactor
+        if (action.type === 'commit') {
+            const layer = this.layers[action.layerId];
+            layer.clearStaged();
+            layer.stage(action.delta.after);
+            layer.commit();
+            layer.render({force: true}); // TODO: Fix dirtying and/or overlay and remove force
+        }
     }
 
     update() {
         this.layers.forEach((layer, index) => {
             layer.setZIndex(index + 1);
-            layer.render();
+            layer.render({force: false});
         });
     }
 }

@@ -2,11 +2,12 @@ import {clientPosToGridCoords} from "../utils.js";
 import {MouseButton} from "../const.js";
 
 export class InputController extends EventTarget {
-    constructor(toolManager, viewport) {
+    constructor(toolManager, viewport, workspace) {
         super();
 
         this.toolManager = toolManager;
         this.viewport = viewport;
+        this.workspace = workspace;
 
         this.disableInput = false;
     }
@@ -58,7 +59,12 @@ export class InputController extends EventTarget {
 
     onKeyDown(e) {
         if (this.disableInput) return;
-        this.viewport.onKeyDown(e);
+        if (e.key.toLowerCase() === 'z') {
+            this.workspace.undo();
+        } else if (e.key.toLowerCase() === 'y') {
+            this.workspace.redo();
+        }
+        //this.viewport.onKeyDown(e);
     }
 
     #getGridCoords(e) {

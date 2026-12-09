@@ -32,11 +32,34 @@ export class Layer {
     }
 
     commit() {
+        const delta = {
+            before: [],
+            after: []
+        };
+
         for (const idx of this.stagedIdx) {
+            const x = idx % this.width;
+            const y = Math.floor(idx / this.width);
+
+            delta.before.push({
+                x,
+                y,
+                color: this.model.pixels[idx]
+            });
+
+            delta.after.push({
+                x,
+                y,
+                color: this.overlay.pixels[idx]
+            });
+
             this.model.pixels[idx] = this.overlay.pixels[idx];
         }
+
         this.overlay.clearDirty();
         this.stagedIdx.clear();
+
+        return delta;
     }
 
     stage(pixels) {
@@ -72,8 +95,8 @@ export class Layer {
         this.renderer.renderInitial(this.bgColor);
     }
 
-    render() {
-        this.renderer.render();
+    render({force = false}) {
+        this.renderer.render({force: force});
     }
 
     clear() {
