@@ -1,5 +1,4 @@
 import {Workspace} from './workspace/workspace.js';
-import {sixBitHexTo0xColor} from "./utils.js";
 import {contextMenu} from "./context-menu/custom-context-menu.js";
 import {PencilTool} from "./toolbox/pencil-tool.js";
 import ToolManager from "./toolbox/tool-manager.js";
@@ -62,7 +61,7 @@ const viewport = new Viewport({canvasStack, pixelGrid, checkerboard});
 const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
 const toolManager = new ToolManager(workspace, colorPalette);
-const inputController = new InputController(toolManager, viewport);
+const inputController = new InputController(toolManager, viewport, workspace);
 
 toolSize.addEventListener('input', () => {
     if (!toolManager) return;

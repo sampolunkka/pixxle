@@ -4,6 +4,7 @@ export default class ToolManager {
         this.colorPalette = colorPalette;
 
         this.tools = null;
+        this.lastPosition = null;
     }
 
     init(toolsMap) {
@@ -39,17 +40,17 @@ export default class ToolManager {
 
     onPointerDown(e, coords) {
         this.getActiveTool().onPointerDown(this.workspace, coords.x, coords.y, this.colorPalette);
-        this.workspace.update();
+        //this.workspace.update();
     }
 
     onPointerMove(e, coords) {
+        if (this.lastPosition?.x === coords.x && this.lastPosition?.y === coords.y) return;
         this.getActiveTool().onPointerMove(this.workspace, coords.x, coords.y, this.colorPalette);
-        this.workspace.update();
+        this.lastPosition = coords;
     }
 
     onPointerUp(e, coords) {
         this.getActiveTool().onPointerUp(this.workspace, coords.x, coords.y, this.colorPalette);
-        this.workspace.update();
     }
 
     setActiveToolSize(size) {

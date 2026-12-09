@@ -13,7 +13,7 @@ export class Layer {
         this.zIndex = 0;
         this.bgColor = fillColor;
         this.name = '';
-        this.stagedIdx = [];
+        this.stagedIdx = new Set();
 
         // Layer model
         this.model = new LayerModel(width, height, fillColor);
@@ -31,35 +31,72 @@ export class Layer {
         console.log(`Layer created with canvasElement: ${canvasElement}, width: ${width}, height: ${height}, fillColor: ${fillColor}, locked: ${locked}, zIndex: ${zIndex}`);
     }
 
-    draw(pixels) {
-        this.model.setPixels(pixels);
+    commit() {
+        const delta = {
+            before: [],
+            after: []
+        };
+
+        for (const idx of this.stagedIdx) {
+            const x = idx % this.width;
+            const y = Math.floor(idx / this.width);
+
+            delta.before.push({
+                x,
+                y,
+                color: this.model.pixels[idx]
+            });
+
+            delta.after.push({
+                x,
+                y,
+                color: this.overlay.pixels[idx]
+            });
+
+            this.model.pixels[idx] = this.overlay.pixels[idx];
+        }
+
+        this.overlay.clearDirty();
+        this.stagedIdx.clear();
+
+        return delta;
     }
 
     stage(pixels) {
-        this.clearStaged();
         for (const { x, y, color } of pixels) {
-            if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
+
             const idx = y * this.width + x;
+
+            // Check bounds
+            if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
+
+            // Check if already staged with the same color
+            if (this.overlay.pixels[idx] === color) continue;
+
+            // Check if pixel is committed with the same color
+            if (this.model.pixels[idx] === color) continue;
+
             this.overlay.pixels[idx] = color;
             this.overlay.markDirty(idx);
-            this.stagedIdx.push(idx);
+            this.stagedIdx.add(idx);
         }
     }
 
+    // Call when for example hovering with tool and moving without drawing
     clearStaged() {
         for (const idx of this.stagedIdx) {
             this.overlay.pixels[idx] = TRANSPARENT_SENTINEL;
-            this.overlay.markDirty(idx);           // renderer repaints it from the model
+            this.overlay.markDirty(idx);
         }
-        this.stagedIdx.length = 0;
+        this.stagedIdx.clear();
     }
 
     renderInitial() {
         this.renderer.renderInitial(this.bgColor);
     }
 
-    render() {
-        this.renderer.render();
+    render({force = false}) {
+        this.renderer.render({force: force});
     }
 
     clear() {
