@@ -1,4 +1,5 @@
 import {clientPosToGridCoords} from "../utils.js";
+import {MouseButton} from "../const.js";
 
 export class InputController extends EventTarget {
     constructor(toolManager, viewport) {
@@ -6,6 +7,8 @@ export class InputController extends EventTarget {
 
         this.toolManager = toolManager;
         this.viewport = viewport;
+
+        this.disableInput = false;
     }
 
     init() {
@@ -13,33 +16,49 @@ export class InputController extends EventTarget {
         window.addEventListener('pointermove', e => this.onPointerMove(e));
         window.addEventListener('pointerup', e => this.onPointerUp(e));
         window.addEventListener('wheel', e => this.onWheel(e), {passive: false});
+        window.addEventListener('keydown', e => this.onKeyDown(e));
+        window.addEventListener("contextmenu",e => e.preventDefault(), false);
         /*
         window.addEventListener('wheel',       e => this.#emit('wheel', e), {passive: false});
         window.addEventListener('keydown',     e => this.#emit('key', e));
         */
     }
 
+    on
+
     onPointerDown(e) {
-        if (e.button === 1) { this.viewport.onPointerDown(e); return; }
-        if (e.button === 0) { this.toolManager.onPointerDown(e, this.#getGridCoords(e)); }
+        if (this.disableInput) return;
+        switch (e.button) {
+            case MouseButton.LEFT : this.toolManager.onPointerDown(e, this.#getGridCoords(e)); break;
+            case MouseButton.RIGHT : this.viewport.onPointerDown(e); break;
+        }
     }
 
     onPointerMove(e) {
+        if (this.disableInput) return;
         this.viewport.onPointerMove(e);
         this.toolManager.onPointerMove(e, this.#getGridCoords(e));
     }
 
     onPointerUp(e) {
-
-        if (e.button === 1) { this.viewport.onPointerUp(e); return; }
-        if (e.button === 0) { this.toolManager.onPointerUp(e, this.#getGridCoords(e)); }
+        if (this.disableInput) return;
+        switch (e.button) {
+            case MouseButton.LEFT : this.toolManager.onPointerUp(e, this.#getGridCoords(e)); break;
+            case MouseButton.RIGHT : this.viewport.onPointerUp(e); break;
+        }
     }
 
     onWheel(e) {
+        if (this.disableInput) return;
         if (e.ctrlKey || e.metaKey) return;
 
         e.preventDefault();
         this.viewport.onWheel(e.deltaY);
+    }
+
+    onKeyDown(e) {
+        if (this.disableInput) return;
+        this.viewport.onKeyDown(e);
     }
 
     #getGridCoords(e) {

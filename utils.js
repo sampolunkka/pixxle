@@ -1,12 +1,11 @@
 import {Shape} from './const.js';
 
-export function isInsideCanvas(canvas, clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
+export function isInsideCanvas(boundingRect, clientX, clientY) {
     return (
-        clientX >= rect.left &&
-        clientX < rect.right &&
-        clientY >= rect.top &&
-        clientY < rect.bottom
+        clientX >= boundingRect.left &&
+        clientX < boundingRect.right &&
+        clientY >= boundingRect.top &&
+        clientY < boundingRect.bottom
     );
 }
 
@@ -15,6 +14,7 @@ export function clientPosToGridCoords(boundingRect, clientX, clientY, zoom) {
     const y = Math.floor((clientY - boundingRect.top) / (zoom));
     return { x, y };
 }
+
 export function sixBitHexTo0xColor(hex) {
     hex = hex.replace('#', '');
     return ((parseInt(hex, 16) << 8) | 0xFF) >>> 0;

@@ -7,6 +7,30 @@
 </head>
 <body>
 
+<div class="context-top-right">
+    <canvas id="preview-canvas"></canvas>
+</div>
+
+<div class="context-top-left">
+    <label class="tool-label">Size
+        <input id="tool-size" type="range" min="1" max="16" value="1" style="width: 80px;">
+    </label>
+    <label class="tool-label">Shape
+        <select id="tool-shape">
+            <option value="square">Square</option>
+            <option value="circle">Circle</option>
+        </select>
+    </label>
+</div>
+
+<div class="context-bottom-left">
+    <button class="button-primary" id="clear-button">Clear</button>
+</div>
+
+<div class="context-bottom-right">
+    <button class="button-primary" id="save-button">Save</button>
+</div>
+
 <div class="top-bar hidden">
     <button class="button-tool active" data-tool="pencil" title="Pencil">
         <img src="assets/pencil.svg" alt="Pencil" width="32" height="32">
@@ -31,23 +55,8 @@
     </button>
 </div>
 
-<div class="left-bar hidden">
-    <aside id="document-settings" class="panel panel-document-settings" aria-label="Document settings">
-        <label class="tool-label">Size
-            <input id="tool-size" type="range" min="1" max="16" value="1" style="width: 80px;">
-        </label>
-        <label class="tool-label">Shape
-            <select id="tool-shape">
-                <option value="square">Square</option>
-                <option value="circle">Circle</option>
-            </select>
-        </label>
-        <span id="canvas-size" class="doc-item">Canvas: — × —</span>
-        <label class="label-secondary">Background color
-            <input id="background-color-picker" type="color" value="#ffffff">
-        </label>
-
-        <button id="clear-button">Clear</button>
+<div class="left-bar">
+    <aside id="document-settings" class="panel panel-document-settings hidden" aria-label="Document settings">
     </aside>
 </div>
 
@@ -60,14 +69,14 @@
 
 <main class="workspace">
 
-    <form id="setup" class="modal-document-setup" aria-label="Document setup">
-        <div class="modal-workspace-setup-row">
+    <form id="setup" class="modal-default" aria-label="Document setup">
+        <div class="modal-default-row">
             <label class="label-secondary">Width <input id="width" name="width" type="number" min="1" max="1280"
                                                         value="32"></label>
             <label class="label-secondary">Height <input id="height" name="height" type="number" min="1" max="1280"
                                                          value="32"></label>
         </div>
-        <div class="modal-workspace-setup-row">
+        <div class="modal-default-row">
             <button class="button-primary" type="submit">Create</button>
         </div>
     </form>
@@ -77,12 +86,24 @@
         <canvas id="foreground-canvas" class="workspace-canvas" aria-label="Main artwork layer"></canvas>
     </div>
 
+    <div id="tile-grid" class="tile-grid hidden"></div>
     <div id="pixel-grid" class="pixel-grid hidden"></div>
     <div id="checkerboard-background" class="checkerboard-background hidden"></div>
 
+    <form id="download-form" class="modal-default hidden" aria-label="Download image">
+        <div class="modal-default-row">
+            <label class="label-secondary">Filename <input id="filename-input" name="filename" type="text"
+                                                           value="">.png</label>
+        </div>
+        <div class="modal-default-row">
+            <button class="button-primary" id="download-button" type="submit">Download</button>
+            <button class="button-secondary" id="cancel-download-button" type="button">Cancel</button>
+        </div>
+    </form>
 </main>
 
 <div class="bottom-bar hidden">
+    <!-- Color palette -->
 </div>
 
 <div id="custom-context-menu" class="custom-context-menu hidden" tabindex="0">

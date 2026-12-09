@@ -10,13 +10,20 @@ import {Viewport} from "./controller/viewport.js";
 
 const setupForm = document.getElementById('setup');
 const foregroundCanvas = document.getElementById('foreground-canvas');
-const bgColorElement = document.getElementById('background-color-picker');
 const canvasStack = document.querySelector('.canvas-stack');
 const workspaceElement = document.querySelector('.workspace');
-const grid = document.getElementById('pixel-grid');
+
+const pixelGrid = document.getElementById('pixel-grid');
+
 const toolSize = document.getElementById('tool-size');
 const toolShape = document.getElementById('tool-shape');
 const layersList = document.getElementById('layers-list');
+
+const saveButton = document.getElementById('save-button');
+const downloadForm = document.getElementById('download-form');
+const cancelDownloadButton = document.getElementById('cancel-download-button');
+const filenameInput = document.getElementById('filename-input');
+
 const paletteContainer = document.querySelector('.bottom-bar');
 const layersContainer = document.querySelector('.right-bar');
 const toolsContainer = document.querySelector('.top-bar');
@@ -25,7 +32,6 @@ const contextMenuElement = document.getElementById('custom-context-menu');
 
 const toolButtons = document.querySelectorAll('.button-tool');
 
-let bgColor = sixBitHexTo0xColor(bgColorElement.value);
 let zoom = 1;
 const maxZoom = 500;
 let width = 0;
@@ -52,8 +58,8 @@ const colors = [
     "#c8d6e5", // light gray-blue
 ];
 
-const viewport = new Viewport({canvasStack, grid, checkerboard});
-const workspace = new Workspace({workspaceElement, canvasStack, grid, checkerboard});
+const viewport = new Viewport({canvasStack, pixelGrid, checkerboard});
+const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
 const toolManager = new ToolManager(workspace, colorPalette);
 const inputController = new InputController(toolManager, viewport);
@@ -134,6 +140,52 @@ layersList.addEventListener('click', (e) => {
     }
 });
 
+// Save / Download
+
+saveButton.addEventListener('click', (e) => {
+    //TODO: Helper method for toggling disableinput on controller and showing/hiding grid
+    inputController.disableInput = true;
+    pixelGrid.classList.add('hidden');
+    downloadForm.classList.remove('hidden');
+})
+
+downloadForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const filename = filenameInput.value || 'untitled.png';
+    if (!workspace) return;
+    const compositeCanvas = new OffscreenCanvas(workspace.width, workspace.height);
+    const layers = workspace.layers;
+
+    for (let i = 0; i < layers.length; i++) {
+        const layerCanvas = layers[i].canvas;
+        compositeCanvas.getContext('2d').drawImage(layerCanvas, 0, 0);
+    }
+
+    compositeCanvas.convertToBlob()
+        .then(blob => {
+                let imageData = URL.createObjectURL(blob);
+                let a = document.createElement('a');
+                a.href = imageData;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+            }
+        ).catch(console.error)
+        .finally(() => {
+            //TODO: Helper method for toggling disableinput on controller and showing/hiding grid
+            inputController.disableInput = false;
+            pixelGrid.classList.remove('hidden');
+            downloadForm.classList.add('hidden');
+        });
+})
+
+cancelDownloadButton.addEventListener('click', () => {
+    filenameInput.value = '';
+    inputController.disableInput = false;
+    pixelGrid.classList.remove('hidden');
+    downloadForm.classList.add('hidden');
+})
+
 workspaceElement.addEventListener('mousedown', (e) => {
     if (!contextMenuElement.contains(e.target)) {
         contextMenuElement.classList.add('hidden');
@@ -166,7 +218,7 @@ setupForm.addEventListener('submit', (e) => {
     width = document.getElementById('width').value;
     height = document.getElementById('height').value;
 
-    workspace.init(width, height, [foregroundCanvas], bgColor);
+    workspace.init(width, height, [foregroundCanvas]);
     viewport.init(width, height);
     toolManager.init(toolsMap);
     contextMenu.init(contextMenuElement);
@@ -174,7 +226,7 @@ setupForm.addEventListener('submit', (e) => {
 
     setupForm.classList.add('hidden');
     canvasStack.classList.remove('hidden');
-    grid.classList.remove('hidden');
+    pixelGrid.classList.remove('hidden');
     layersContainer.classList.remove('hidden');
     paletteContainer.classList.remove('hidden');
     toolsContainer.classList.remove('hidden');

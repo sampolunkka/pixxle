@@ -1,3 +1,6 @@
+import {Key} from "../const.js";
+import {isInsideCanvas} from "../utils.js";
+
 export class Viewport extends EventTarget {
     static MIN_ZOOM = 1;
     static WHEEL_ZOOM_FACTOR = 1.0015;
@@ -17,15 +20,15 @@ export class Viewport extends EventTarget {
      */
     constructor({
                     canvasStack,
-                    grid,
+                    pixelGrid,
                     checkerboard
                 },
-                    maxZoom = 64,) {
+                maxZoom = 64,) {
         super();
 
         this.canvasStack = canvasStack;
-        this.grid = grid;
-        this.checkerboard = checkerboard;
+        this.pixelGrid = pixelGrid;
+        this.checkerboard = checkerboard; // TODO: make this a tile grid -> support isometric and non-isometric tiles
 
         this.width = 0;
         this.height = 0;
@@ -34,6 +37,8 @@ export class Viewport extends EventTarget {
         this.zoom = 1;
         this.panX = 0;
         this.panY = 0;
+
+        this.panning = false;
     }
 
     init(width, height) {
@@ -60,15 +65,41 @@ export class Viewport extends EventTarget {
     }
 
     onPointerUp(e) {
-
+        this.panning = false;
     }
 
     onPointerDown(e) {
-
+        if (isInsideCanvas(this.getDrawingAreaClientBoundingRect(), e.clientX, e.clientY)) {
+            this.panning = true;
+            e.preventDefault();
+        }
     }
 
     onPointerMove(e) {
+        if (e.shiftKey || this.panning) {
 
+            this.panX += e.movementX;
+            this.panY += e.movementY;
+
+            this.applyTransform();
+        }
+    }
+
+    onKeyDown(e) {
+        if (e.keyCode === Key.ARROW_UP) {
+            this.panY += 10;
+        }
+        if (e.keyCode === Key.ARROW_DOWN) {
+            this.panY -= 10;
+        }
+        if (e.keyCode === Key.ARROW_LEFT) {
+            this.panX += 10;
+        }
+        if (e.keyCode === Key.ARROW_RIGHT) {
+            this.panX -= 10;
+        }
+
+        this.applyTransform();
     }
 
     getInitialZoom() {
@@ -78,7 +109,7 @@ export class Viewport extends EventTarget {
     }
 
     applyTransform() {
-        const { zoom, panX, panY } = this;
+        const {zoom, panX, panY} = this;
 
         this.canvasStack.style.transform =
             `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom})`;
@@ -87,7 +118,7 @@ export class Viewport extends EventTarget {
         this.updateCheckerboard();
 
         this.dispatchEvent(new CustomEvent('viewchange', {
-            detail: { zoom, panX, panY },
+            detail: {zoom, panX, panY},
         }));
     }
 
@@ -99,15 +130,15 @@ export class Viewport extends EventTarget {
         const pixelSize = this.zoom;
 
         if (pixelSize < Viewport.GRID_MIN_PIXEL_SIZE) {
-            this.grid.style.display = 'none';
+            this.pixelGrid.style.display = 'none';
             return;
         }
 
-        this.grid.style.display = '';
-        this.grid.style.setProperty('--pixel-size', pixelSize + 'px');
-        this.grid.style.width = this.width * this.zoom + 'px';
-        this.grid.style.height = this.height * this.zoom + 'px';
-        this.grid.style.transform = this.#overlayTransform();
+        this.pixelGrid.style.display = '';
+        this.pixelGrid.style.setProperty('--pixel-size', pixelSize + 'px');
+        this.pixelGrid.style.width = this.width * this.zoom + 'px';
+        this.pixelGrid.style.height = this.height * this.zoom + 'px';
+        this.pixelGrid.style.transform = this.#overlayTransform();
     }
 
     updateCheckerboard() {
