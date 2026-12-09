@@ -10,6 +10,7 @@ export class Workspace {
 
         this.actionStack = [];
         this.actionIndex = -1;
+        this.actionMaxSize = 100;
     }
 
     init(width, height, canvasElements) {
@@ -90,6 +91,11 @@ export class Workspace {
 
         // Discard redo history
         this.actionStack.length = this.actionIndex + 1;
+
+        if (this.actionStack.length >= this.actionMaxSize) {
+            this.actionStack.shift();
+            this.actionIndex--;
+        }
 
         this.actionStack.push({
             type: 'commit',
