@@ -25,30 +25,34 @@ export class EraserTool extends Tool {
     }
 
     onPointerMove(workspace, x, y, colorPalette) {
-        const color = colorPalette.getPrimaryColor();
-        if (color === null) return;
-
+        const layer = workspace.getActiveLayer();
         if (this.drawing) {
             this.drawInterpolated(workspace, x, y, colorPalette);
         } else {
-            const layer = workspace.getActiveLayer();
+            layer.clearStaged();
             layer.stage(shapePixels(x, y, ERASED_SENTINEL, this.shape, this.size));
+        }
+        layer.render();
+    }
+
+    onPointerUp(workspace, x, y, colorPalette) {
+        if (this.drawing) {
+            const layer = workspace.getActiveLayer();
+            layer.commit()
+            this.drawing = false;
+            this.resetInterpolation();
+            layer.render();
         }
     }
 
-    onPointerUp() {
-        this.drawing = false;
-        this.resetInterpolation();
-    }
-
     drawInterpolated(workspace, x, y, colorPalette) {
-        const color = TRANSPARENT_SENTINEL;
+        const color = ERASED_SENTINEL;
         if (color === null) return;
 
         const layer = workspace.getActiveLayer();
 
         this.interpolateTo(x, y, (px, py) => {
-            layer.draw(shapePixels(px, py, color, this.shape, this.size));
+            layer.stage(shapePixels(px, py, color, this.shape, this.size));
         });
     }
 }

@@ -30,6 +30,7 @@ export class LayerRenderer {
             ...this.layer.overlay.dirtyPixels
         ]);
 
+        let iterations = 0;
         for (const i of dirty) {
             const x = i % width;
             const y = Math.floor(i / width);
@@ -42,7 +43,11 @@ export class LayerRenderer {
                 this.ctx.fillStyle = intToSixBitHex(color);
                 this.ctx.fillRect(x, y, 1, 1);
             }
+
+            iterations += 1;
         }
+
+        console.log('render ran for', iterations, 'iterations');
 
 
         this.layer.model.clearDirty();

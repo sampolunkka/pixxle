@@ -29,17 +29,24 @@ export class PencilTool extends Tool {
         const color = colorPalette.getPrimaryColor();
         if (color === null) return;
 
+        const layer = workspace.getActiveLayer();
         if (this.drawing) {
             this.drawInterpolated(workspace, x, y, colorPalette);
         } else {
-            const layer = workspace.getActiveLayer();
+            layer.clearStaged();
             layer.stage(shapePixels(x, y, color, this.shape, this.size));
         }
+        layer.render();
     }
 
-    onPointerUp() {
-        this.drawing = false;
-        this.resetInterpolation();
+    onPointerUp(workspace, x, y, colorPalette) {
+        if (this.drawing) {
+            const layer = workspace.getActiveLayer();
+            layer.commit()
+            this.drawing = false;
+            this.resetInterpolation();
+            layer.render();
+        }
     }
 
     drawInterpolated(workspace, x, y, colorPalette) {
@@ -49,7 +56,7 @@ export class PencilTool extends Tool {
         const layer = workspace.getActiveLayer();
 
         this.interpolateTo(x, y, (px, py) => {
-            layer.draw(shapePixels(px, py, color, this.shape, this.size));
+            layer.stage(shapePixels(px, py, color, this.shape, this.size));
         });
     }
 }
