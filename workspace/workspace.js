@@ -5,6 +5,7 @@ export class Workspace {
         this.width = null;
         this.height = null;
         this.layers = [];
+        this.actionStack = [];
     }
 
     init(width, height, canvasElements) {
@@ -65,6 +66,23 @@ export class Workspace {
         return this.layers[this.layers.length - 1];
     }
 
+    stage(pixels, clearStaged = false) {
+        const activeLayer = this.getActiveLayer();
+        if (!activeLayer) return;
+
+        if (clearStaged) {
+            activeLayer.clearStaged();
+        }
+
+        activeLayer.stage(pixels);
+    }
+
+    commit() {
+        const activeLayer = this.getActiveLayer();
+        if (!activeLayer) return;
+
+        activeLayer.commit();
+    }
 
     update() {
         this.layers.forEach((layer, index) => {
