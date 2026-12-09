@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Checkerboard background for drawing area
 - Handle input in input-controller
 - Handle workspace view in viewport
+- Undo/redo functionality
 
 ### Changed
 - Make workspace, toolManager singletons
