@@ -26,11 +26,11 @@ export class LayerRenderer {
         const staged = this.layer.overlay;
 
         let dirty;
-        // Render only dirty pixels
+        // Render only dirty pixels: committed model dirty set plus the currently staged cells
         if (!force) {
             dirty = new Set([
                 ...committed.dirtyIndices(),
-                ...staged.dirtyIndices()
+                ...this.layer.stagedIdx
             ]);
         } else {
             // Force render all
@@ -59,6 +59,5 @@ export class LayerRenderer {
 
 
         this.layer.model.clearDirty();
-        this.layer.overlay.clearDirty();
     }
 }

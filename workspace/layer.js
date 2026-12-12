@@ -55,9 +55,9 @@ export class Layer {
             });
 
             this.model.write(idx, this.overlay.read(idx));
+            this.model.markDirty(idx);
         }
 
-        this.overlay.clearDirty();
         this.stagedIdx.clear();
 
         return delta;
@@ -78,7 +78,6 @@ export class Layer {
             if (this.model.read(idx) === color) continue;
 
             this.overlay.write(idx, color);
-            this.overlay.markDirty(idx);
             this.stagedIdx.add(idx);
         }
     }
@@ -87,7 +86,8 @@ export class Layer {
     clearStaged() {
         for (const idx of this.stagedIdx) {
             this.overlay.write(idx, TRANSPARENT_SENTINEL);
-            this.overlay.markDirty(idx);
+            // Cleared preview pixels must be repainted from the committed model
+            this.model.markDirty(idx);
         }
         this.stagedIdx.clear();
     }
