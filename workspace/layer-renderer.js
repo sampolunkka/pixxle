@@ -1,5 +1,5 @@
 // workspace/layer-renderer.js
-import {intToSixBitHex} from '../utils.js';
+import {intToSixBitHex} from '../color.js';
 import {ERASED_SENTINEL, TRANSPARENT_SENTINEL} from '../const.js';
 import {Debug} from '../debug.js';
 

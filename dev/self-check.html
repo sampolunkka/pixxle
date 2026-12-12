@@ -4,9 +4,10 @@
 <p>Open the console: one PASS/FAIL line per check. Nothing here is imported by <code>index.html</code>.</p>
 <script type=module>
 import {History} from '../workspace/history.js';
-import {shapePixels, squarePixels, circlePixels} from '../utils.js';   // becomes '../shapes.js' at S11
-import {interpolatePositions} from '../utils.js';                    // becomes '../geometry.js' at S11
-import {Shape} from '../const.js';
+import {shapePixels, squarePixels, circlePixels} from '../shapes.js';
+import {interpolatePositions, clientPosToGridCoords, isInsideCanvas} from '../geometry.js';
+import {sixBitHexTo0xColor, intToSixBitHex, makeRandomHex} from '../color.js';
+import {Shape, TRANSPARENT_SENTINEL, ERASED_SENTINEL} from '../const.js';
 
 function check(name, ok, got) {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
@@ -100,4 +101,54 @@ check('interp: steep path stays gapless and ends on target',
     steepPath.at(-1).x === 3 && steepPath.at(-1).y === 9 &&
     steepPath.every((p, i) => i === 0 || (Math.abs(p.x - steepPath[i - 1].x) <= 1 && Math.abs(p.y - steepPath[i - 1].y) <= 1)),
     steepPath.map(p => `${p.x},${p.y}`).join(' '));
+
+// Colour: pixels are stored as 0xRRGGBBAA; the hex round-trip drops alpha on purpose
+check('color: hex becomes 0xRRGGBBAA',
+    sixBitHexTo0xColor('#ff0000') === 0xff0000ff,
+    `0x${sixBitHexTo0xColor('#ff0000').toString(16)}`);
+check('color: leading # is optional',
+    sixBitHexTo0xColor('00ff00') === 0x00ff00ff,
+    `0x${sixBitHexTo0xColor('00ff00').toString(16)}`);
+check('color: 0xRRGGBBAA back to a six-digit hex',
+    intToSixBitHex(0xff0000ff) === '#ff0000',
+    intToSixBitHex(0xff0000ff));
+check('color: white does NOT round-trip to the erase sentinel',
+    sixBitHexTo0xColor('#ffffff') === 0xffffffff && sixBitHexTo0xColor('#ffffff') !== ERASED_SENTINEL,
+    `0x${sixBitHexTo0xColor('#ffffff').toString(16)} vs 0x${ERASED_SENTINEL.toString(16)}`);
+check('color: malformed hex degenerates to 0xff',
+    sixBitHexTo0xColor('zzzzzz') === 0xff,
+    `0x${sixBitHexTo0xColor('zzzzzz').toString(16)}`);
+check('color: sentinels are both alpha 00',
+    (TRANSPARENT_SENTINEL & 0xff) === 0 && (ERASED_SENTINEL & 0xff) === 0 && TRANSPARENT_SENTINEL !== ERASED_SENTINEL,
+    `0x${TRANSPARENT_SENTINEL.toString(16)} / 0x${ERASED_SENTINEL.toString(16)}`);
+const randomHex = makeRandomHex();
+check('color: makeRandomHex returns a six-digit hex', /^#[0-9a-f]{6}$/.test(randomHex), randomHex);
+let inRange = true;
+for (let i = 0; i < 200; i++) {
+    const hex = makeRandomHex(0x20, 0x22);
+    for (const part of [hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)]) {
+        const value = parseInt(part, 16);
+        if (value < 0x20 || value > 0x22) inRange = false;
+    }
+}
+check('color: makeRandomHex honours min/max per channel', inRange, inRange);
+check('color: makeRandomHex clamps out-of-range bounds', /^#[0-9a-f]{6}$/.test(makeRandomHex(-50, 999)), makeRandomHex(-50, 999));
+
+// Geometry: hit-testing the canvas rect, and the cell under a pointer
+const rect = { left: 100, top: 50, right: 228, bottom: 178 };
+check('geom: inside the rect', isInsideCanvas(rect, 150, 90), isInsideCanvas(rect, 150, 90));
+check('geom: right/bottom edges are exclusive',
+    !isInsideCanvas(rect, 228, 90) && !isInsideCanvas(rect, 150, 178),
+    `${isInsideCanvas(rect, 228, 90)} / ${isInsideCanvas(rect, 150, 178)}`);
+check('geom: just inside the right/bottom edges', isInsideCanvas(rect, 227.9, 177.9), isInsideCanvas(rect, 227.9, 177.9));
+check('geom: cell under a pointer at zoom 2',
+    JSON.stringify(clientPosToGridCoords(rect, 110, 60, 2)) === '{"x":5,"y":5}',
+    JSON.stringify(clientPosToGridCoords(rect, 110, 60, 2)));
+check('geom: cell floors negative offsets too',
+    JSON.stringify(clientPosToGridCoords(rect, 99, 49, 3)) === '{"x":-1,"y":-1}',
+    JSON.stringify(clientPosToGridCoords(rect, 99, 49, 3)));
+const sameCell = Array.from(interpolatePositions(4, 4, 4, 4));
+check('geom: interpolation on one cell yields just that cell',
+    sameCell.length === 1 && sameCell[0].x === 4 && sameCell[0].y === 4,
+    JSON.stringify(sameCell));
 </script>

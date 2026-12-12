@@ -1,4 +1,4 @@
-import {isInsideCanvas} from "../utils.js";
+import {isInsideCanvas} from "../geometry.js";
 
 export class Viewport extends EventTarget {
     static MIN_ZOOM = 1;

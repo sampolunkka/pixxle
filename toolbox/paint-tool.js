@@ -1,4 +1,4 @@
-import {shapePixels} from "../utils.js";
+import {shapePixels} from "../shapes.js";
 import {Tool} from "./tool.js";
 
 // The stroke template shared by every paint tool; subclasses only choose the colour

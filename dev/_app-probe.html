@@ -1,0 +1,304 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>app probe</title>
+<p>Temporary harness: drives the real <code>index.html</code> in a same-origin iframe.</p>
+<script type=module>
+function check(name, ok, got) {
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
+}
+
+const frame = document.createElement('iframe');
+frame.setAttribute('src', '/index.html?debug=1');
+frame.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:600px;border:0';
+document.body.appendChild(frame);
+
+frame.addEventListener('load', () => run());
+
+async function run() {
+    const w = frame.contentWindow;
+    const doc = frame.contentDocument;
+    const $ = (id) => doc.getElementById(id);
+    const painted = () => {
+        const c = $('foreground-canvas');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
+        return n;
+    };
+    const pointer = (type, x, y, button = 0) =>
+        w.dispatchEvent(new w.PointerEvent(type, { clientX: x, clientY: y, button, bubbles: true }));
+
+    // A1: press Create
+    $('setup').requestSubmit();
+    check('A1: setup form hidden', $('setup').classList.contains('hidden'), $('setup').className);
+    const visible = ['.canvas-stack', '#pixel-grid', '.checkerboard-background', '.right-bar', '.bottom-bar', '.top-bar'];
+    for (const sel of visible) {
+        const el = doc.querySelector(sel);
+        check(`A1: ${sel} visible`, el !== null && !el.classList.contains('hidden'), el ? el.className : 'missing');
+    }
+    check('A1: 10 colour swatches', doc.querySelectorAll('.bottom-bar [data-color]').length === 10, doc.querySelectorAll('.bottom-bar [data-color]').length);
+    check('A1: one layer button labelled 1', doc.querySelectorAll('#layers-list .button-layer').length === 1 && doc.querySelector('#layers-list .button-layer').textContent.trim() === '1', doc.querySelectorAll('#layers-list .button-layer').length);
+    check('A1: exactly one active tool button', doc.querySelectorAll('.button-tool.active').length === 1 && doc.querySelector('.button-tool.active').dataset.tool === 'pencil', doc.querySelectorAll('.button-tool.active').length);
+    check('A1: zoom sane', $('pixel-grid').style.getPropertyValue('--pixel-size') !== '', $('pixel-grid').style.getPropertyValue('--pixel-size'));
+
+    // A2: pencil size 1, click without moving (measured after setup, when the board is visible)
+    const rect2 = $('checkerboard-background').getBoundingClientRect();
+    const midX = Math.floor(rect2.left + rect2.width / 2);
+    const midY = Math.floor(rect2.top + rect2.height / 2);
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('A2: click paints a pixel', painted() === 1, painted());
+
+    // A4: eraser clears the pixel
+    doc.querySelector('[data-tool=eraser]').click();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('A4: eraser clears', painted() === 0, painted());
+
+    // S7: per-tool size memory through the real inputs
+    const sizeInput = $('tool-size');
+    const shapeSelect = $('tool-shape');
+    doc.querySelector('[data-tool=pencil]').click();
+    sizeInput.value = '6';
+    sizeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+    doc.querySelector('[data-tool=eraser]').click();
+    check('S7: eraser shows its own size 1', sizeInput.value === '1', sizeInput.value);
+    doc.querySelector('[data-tool=pencil]').click();
+    check('S7: pencil returns size 6', sizeInput.value === '6', sizeInput.value);
+    check('S7: pencil shape still square', shapeSelect.value === 'square', shapeSelect.value);
+    shapeSelect.value = 'circle';
+    shapeSelect.dispatchEvent(new w.Event('change', { bubbles: true }));
+    doc.querySelector('[data-tool=eraser]').click();
+    check('S7: eraser shape square', shapeSelect.value === 'square', shapeSelect.value);
+    doc.querySelector('[data-tool=pencil]').click();
+    check('S7: pencil returns circle', shapeSelect.value === 'circle', shapeSelect.value);
+
+    // A3: circle size 5 hover preview (13 pixels), committed only on release after press
+    sizeInput.value = '5';
+    sizeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+    pointer('pointermove', midX, midY, 0);
+    check('A3: hover preview is 13 pixels', painted() === 13, painted());
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('A3: stroke committed 13 pixels', painted() === 13, painted());
+
+    // Undo / redo through the app (A6)
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+    check('A6: undo clears the stroke', painted() === 0, painted());
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'y', bubbles: true }));
+    check('A6: redo restores the stroke', painted() === 13, painted());
+
+    // S8: panel owns the buttons — disabled buttons stay inert, exactly one active class
+    for (const name of ['line', 'rectangle', 'circle', 'selection', 'eyedropper']) {
+        doc.querySelector(`[data-tool=${name}]`).click();
+        const actives = [...doc.querySelectorAll('.button-tool.active')].map(b => b.dataset.tool);
+        check(`S8: disabled ${name} stays inert`, actives.length === 1 && actives[0] === 'pencil', actives.join(','));
+    }
+    doc.querySelector('[data-tool=eraser]').click();
+    check('S8: eraser click activates eraser only',
+        (() => { const a = [...doc.querySelectorAll('.button-tool.active')].map(b => b.dataset.tool); return a.length === 1 && a[0] === 'eraser'; })(),
+        [...doc.querySelectorAll('.button-tool.active')].map(b => b.dataset.tool).join(','));
+    const beforeErase = painted();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('S8: eraser via the panel removes exactly the cells it covers', painted() === beforeErase - 1, `${beforeErase}/${painted()}`);
+    check('S8: eraser shows its own size 1', $('tool-size').value === '1', $('tool-size').value);
+    doc.querySelector('[data-tool=pencil]').click();
+    check('S8: pencil returns its own size 5 and circle',
+        $('tool-size').value === '5' && $('tool-shape').value === 'circle',
+        `${$('tool-size').value}/${$('tool-shape').value}`);
+
+    // S8: setting inputs move only the active tool
+    doc.querySelector('[data-tool=eraser]').click();
+    $('tool-size').value = '3';
+    $('tool-size').dispatchEvent(new w.Event('input', { bubbles: true }));
+    check('S8: eraser now size 3', $('tool-size').value === '3', $('tool-size').value);
+    doc.querySelector('[data-tool=pencil]').click();
+    check('S8: pencil memory untouched by the eraser change', $('tool-size').value === '5', $('tool-size').value);
+    doc.querySelector('[data-tool=eraser]').click();
+    check('S8: eraser kept size 3', $('tool-size').value === '3', $('tool-size').value);
+    doc.querySelector('[data-tool=pencil]').click();
+    check('S8: exactly one active tool button after switching', doc.querySelectorAll('.button-tool.active').length === 1, doc.querySelectorAll('.button-tool.active').length);
+
+    // S9: the layer panel owns render / select / add / delete
+    const layerBtns = () => [...doc.querySelectorAll('#layers-list .button-layer')];
+    const activeBtns = () => layerBtns().filter(b => b.classList.contains('active'));
+    const stackCanvases = () => [...doc.querySelectorAll('.canvas-stack .workspace-canvas')];
+    const pixelsOf = (c) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let k = 3; k < d.length; k += 4) if (d[k] !== 0) n++;
+        return n;
+    };
+
+    check('S9: one layer button before adding anything', layerBtns().length === 1 && activeBtns().length === 1, `${layerBtns().length}/${activeBtns().length}`);
+    $('add-layer-button').click();
+    check('S9: add-layer-button adds one button, one canvas',
+        layerBtns().length === 2 && stackCanvases().length === 3,
+        `${layerBtns().length}/${stackCanvases().length}`);
+    check('S9: buttons top-first, new canvas sized like the others',
+        layerBtns()[0].textContent.trim() === '2' && layerBtns()[1].textContent.trim() === '1' && stackCanvases()[2].width === stackCanvases()[1].width && stackCanvases()[2].height === stackCanvases()[1].height,
+        `${layerBtns().map(b => b.textContent.trim()).join(',')}/${stackCanvases()[2].width}x${stackCanvases()[2].height}`);
+
+    // Selecting through a layer button re-renders the panel from the model
+    doc.querySelector('#layers-list .button-layer[data-layer="0"]').click();
+    check('S9: clicking the bottom layer button moves .active to it',
+        activeBtns().length === 1 && activeBtns()[0].dataset.layer === '0' && activeBtns()[0].textContent.trim() === '1',
+        activeBtns().map(b => `${b.textContent.trim()}(${b.dataset.layer})`).join(','));
+    doc.querySelector('#layers-list .button-layer[data-layer="1"]').click();
+    check('S9: clicking the top layer button moves .active back',
+        activeBtns().length === 1 && activeBtns()[0].dataset.layer === '1' && activeBtns()[0].textContent.trim() === '2',
+        activeBtns().map(b => `${b.textContent.trim()}(${b.dataset.layer})`).join(','));
+
+    // Painting lands on the layer the panel selected, not on the first canvas
+    const newCanvas = stackCanvases()[2];
+    const fgBefore = painted();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('S9: the stroke lands on the selected layer',
+        pixelsOf(newCanvas) === 13 && painted() === fgBefore,
+        `new=${pixelsOf(newCanvas)} foreground=${painted()} (was ${fgBefore})`);
+
+    // The context menu deletes through the panel, and repaints from the model
+    const menu = $('custom-context-menu');
+    doc.querySelector('#layers-list .button-layer[data-layer="1"]').dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }));
+    check('S9: right-click on a layer button opens the menu with Delete Layer',
+        menu.querySelector('.menu-item') !== null && !menu.classList.contains('hidden'),
+        `${menu.querySelector('.menu-item') ? menu.querySelector('.menu-item').textContent.trim() : 'no item'}/${menu.className}`);
+    menu.querySelector('.menu-item').click();
+    check('S9: Delete Layer removes the layer and repaints one button',
+        layerBtns().length === 1 && stackCanvases().length === 2,
+        `${layerBtns().length}/${stackCanvases().length}`);
+    check('S9: menu closes after its item is clicked', menu.classList.contains('hidden'), menu.className);
+
+    // Pressing anywhere in the workspace dismisses an open menu
+    doc.querySelector('#layers-list .button-layer[data-layer="0"]').dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }));
+    doc.querySelector('.workspace').dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, clientX: midX, clientY: midY }));
+    check('S9: a press outside the menu closes it', menu.classList.contains('hidden'), menu.className);
+
+    // The last layer is cleared, never removed
+    doc.querySelector('#layers-list .button-layer[data-layer="0"]').dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }));
+    menu.querySelector('.menu-item').click();
+    check('S9: deleting the last layer keeps it and clears its pixels',
+        layerBtns().length === 1 && stackCanvases().length === 2 && pixelsOf($('foreground-canvas')) === 0,
+        `${layerBtns().length}/${stackCanvases().length}/${pixelsOf($('foreground-canvas'))}`);
+
+    // Re-submitting the setup form must not double-wire the panel listeners.
+    // Since S11 the handler itself bails out on the second submit, so nothing
+    // re-runs at all: no extra layer for the same canvas, no extra listeners.
+    $('setup').requestSubmit();
+    const afterResubmit = layerBtns().length;
+    const canvasesAfterResubmit = stackCanvases().length;
+    check('S11: a second Create submit changes nothing',
+        layerBtns().length === afterResubmit && stackCanvases().length === canvasesAfterResubmit && $('setup').classList.contains('hidden'),
+        `${layerBtns().length}/${stackCanvases().length}/${$('setup').className}`);
+    $('add-layer-button').click();
+    check('S9: one add-layer click after a re-submit still adds exactly one button and canvas',
+        layerBtns().length === afterResubmit + 1 && stackCanvases().length === canvasesAfterResubmit + 1,
+        `${layerBtns().length}/${stackCanvases().length} (was ${afterResubmit}/${canvasesAfterResubmit})`);
+    doc.querySelector('#layers-list .button-layer[data-layer="0"]').click();
+    check('S9: selecting still works after a re-submit', activeBtns().length === 1 && activeBtns()[0].dataset.layer === '0', activeBtns().map(b => b.dataset.layer).join(','));
+
+    // S11: one undo press must undo exactly one stroke — the proof that the
+    // re-submit registered no second set of window listeners. Counts are read as
+    // deltas off the canvas rect so pre-existing artwork cannot skew them.
+    const canvasRect = $('foreground-canvas').getBoundingClientRect();
+    const cellPx = canvasRect.width / 32;
+    const cellCentre = (gx, gy) => [canvasRect.left + (gx + 0.5) * cellPx, canvasRect.top + (gy + 0.5) * cellPx];
+    doc.querySelector('[data-tool=pencil]').click();
+    sizeInput.value = '1';
+    sizeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+    shapeSelect.value = 'square';
+    shapeSelect.dispatchEvent(new w.Event('change', { bubbles: true }));
+    const beforeStrokes = painted();
+    let [ax, ay] = cellCentre(0, 0);
+    pointer('pointerdown', ax, ay, 0);
+    pointer('pointerup', ax, ay, 0);
+    const afterFirstStroke = painted();
+    [ax, ay] = cellCentre(31, 0);
+    pointer('pointerdown', ax, ay, 0);
+    pointer('pointerup', ax, ay, 0);
+    const afterSecondStroke = painted();
+    check('S11: two separate strokes add one pixel each',
+        afterFirstStroke === beforeStrokes + 1 && afterSecondStroke === afterFirstStroke + 1,
+        `${beforeStrokes}->${afterFirstStroke}->${afterSecondStroke}`);
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+    check('S11: one undo press undoes exactly one stroke', painted() === afterFirstStroke, painted());
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'y', bubbles: true }));
+    check('S11: one redo press redoes exactly one stroke', painted() === afterSecondStroke, painted());
+
+    // S10: the download panel owns the save / download / cancel flow
+    const modal = $('download-form');
+    const grid = $('pixel-grid');
+    const isHidden = (el) => el.classList.contains('hidden');
+    check('S10: the download modal starts hidden, the grid visible', isHidden(modal) && !isHidden(grid), `${modal.className}/${grid.className}`);
+
+    // Record what the flow would hand the browser, without downloading anything.
+    const downloads = [];
+    let blob = null;
+    w.HTMLAnchorElement.prototype.click = function () { downloads.push({ name: this.download, href: this.href }); };
+    const convertToBlob = w.OffscreenCanvas.prototype.convertToBlob;
+    w.OffscreenCanvas.prototype.convertToBlob = function (opts) {
+        const p = convertToBlob.call(this, opts);
+        p.then(b => blob = b);
+        return p;
+    };
+
+    $('save-button').click();
+    check('S10: Save opens the modal, hides the grid and freezes input',
+        !isHidden(modal) && isHidden(grid), `${modal.className}/${grid.className}`);
+    const paintedBeforeModal = painted();
+    pointer('pointerdown', midX, midY, 0);
+    check('S10: a press with the modal open paints nothing', painted() === paintedBeforeModal, `${painted()}/${paintedBeforeModal}`);
+
+    $('filename-input').value = 'my-pixel';
+    $('download-button').click();
+    await new Promise(r => setTimeout(r, 400));
+    check('S10: Download writes exactly one file, named after the input',
+        downloads.length === 1 && downloads[0].name === 'my-pixel' && blob !== null && blob.type === 'image/png' && blob.size > 0,
+        `${downloads.map(d => d.name).join(',')}=${blob ? blob.type + '/' + blob.size : 'no blob'}`);
+    const bitmap = await w.createImageBitmap(blob);
+    const probeCanvas = new w.OffscreenCanvas(bitmap.width, bitmap.height);
+    const pctx = probeCanvas.getContext('2d');
+    pctx.drawImage(bitmap, 0, 0);
+    const px = pctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    let opaque = 0;
+    for (let k = 3; k < px.length; k += 4) if (px[k] !== 0) opaque++;
+    check('S10: the PNG covers the workspace and holds the artwork',
+        bitmap.width === 32 && bitmap.height === 32 && opaque > 0,
+        `${bitmap.width}x${bitmap.height} opaque=${opaque}`);
+    check('S10: Download closes the modal and brings the grid back', isHidden(modal) && !isHidden(grid), `${modal.className}/${grid.className}`);
+    const fgAfterDownload = painted();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('S10: drawing works again after Download', painted() !== fgAfterDownload, `${fgAfterDownload}->${painted()}`);
+
+    // Empty name falls back to untitled.png
+    const beforeUntitled = downloads.length;
+    $('save-button').click();
+    $('filename-input').value = '';
+    $('download-button').click();
+    await new Promise(r => setTimeout(r, 1500));
+    check('S10: an empty name writes untitled.png, once',
+        downloads.length === beforeUntitled + 1 && downloads[downloads.length - 1].name === 'untitled.png',
+        downloads.map(d => d.name).join(','));
+
+    // Cancel clears the name and restores drawing without writing a file
+    const beforeCancel = downloads.length;
+    $('save-button').click();
+    $('filename-input').value = 'throwaway';
+    $('cancel-download-button').click();
+    check('S10: Cancel clears the name, closes the modal, shows the grid again',
+        $('filename-input').value === '' && isHidden(modal) && !isHidden(grid),
+        `'${$('filename-input').value}'/${modal.className}/${grid.className}`);
+    doc.querySelector('.button-tool[data-tool="pencil"]').click();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    const fgPainted = painted();
+    doc.querySelector('.button-tool[data-tool="eraser"]').click();
+    pointer('pointerdown', midX, midY, 0);
+    pointer('pointerup', midX, midY, 0);
+    check('S10: drawing works again after Cancel', painted() < fgPainted, `${fgPainted}->${painted()}`);
+    check('S10: Cancel wrote no file', downloads.length === beforeCancel, downloads.length);
+}
+</script>

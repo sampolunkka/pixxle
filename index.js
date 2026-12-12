@@ -1,7 +1,7 @@
 import {Workspace} from './workspace/workspace.js';
 import {LayersPanel} from './workspace/layers-panel.js';
 import {DownloadPanel} from './download-panel.js';
-import {contextMenu} from "./context-menu/custom-context-menu.js";
+import {ContextMenu} from "./context-menu/custom-context-menu.js";
 import {PencilTool} from "./toolbox/pencil-tool.js";
 import ToolManager from "./toolbox/tool-manager.js";
 import {ToolPanel} from "./toolbox/tool-panel.js";
@@ -62,14 +62,22 @@ const inputController = new InputController(toolManager, viewport, workspace);
 
 // Layer UI
 const addLayerButton = document.getElementById('add-layer-button');
+const contextMenu = new ContextMenu(contextMenuElement);
 const layersPanel = new LayersPanel({ workspace, layersList, addLayerButton, canvasStack, contextMenu, workspaceElement });
 
 // Save / Download
 const downloadPanel = new DownloadPanel({ inputController, pixelGrid, workspace, saveButton, downloadForm, cancelDownloadButton, filenameInput });
 downloadPanel.init();
 
+// The Create form can be re-submitted (it is hidden after setup, but the node
+// stays live and scripts can still submit it); without this guard every submit
+// would register another set of window/document listeners.
+let started = false;
+
 setupForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (started) return;
+    started = true;
 
     const width = Number(document.getElementById('width').value);
     const height = Number(document.getElementById('height').value);
@@ -79,7 +87,6 @@ setupForm.addEventListener('submit', (e) => {
     toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape });
     toolPanel.init();
     layersPanel.init();
-    contextMenu.init(contextMenuElement);
     inputController.init();
 
     setupForm.classList.add('hidden');

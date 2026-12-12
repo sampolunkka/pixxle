@@ -1,4 +1,4 @@
-import {clientPosToGridCoords} from "../utils.js";
+import {clientPosToGridCoords} from "../geometry.js";
 import {MouseButton} from "../const.js";
 
 export class InputController extends EventTarget {
@@ -10,9 +10,11 @@ export class InputController extends EventTarget {
         this.workspace = workspace;
 
         this.disableInput = false;
+        this.wired = false;
     }
 
     init() {
+        if (this.wired) return; // one set of window listeners, whatever re-runs setup
         window.addEventListener('pointerdown', e => this.onPointerDown(e));
         window.addEventListener('pointermove', e => this.onPointerMove(e));
         window.addEventListener('pointerup', e => this.onPointerUp(e));

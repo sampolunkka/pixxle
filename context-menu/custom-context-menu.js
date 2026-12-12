@@ -1,27 +1,20 @@
-import {Debug} from "../debug.js";
-
-class ContextMenu {
-    constructor() {
-        this.contextMenuElement = null;
+// One menu instance for the whole app; the element arrives in the constructor,
+// so `new ContextMenu(el)` is all the wiring it needs.
+export class ContextMenu {
+    constructor(contextMenuElement) {
+        this.contextMenuElement = contextMenuElement;
         this.anchorElement = null;
         this.isOpen = false;
-    }
 
-    init(contextMenuElement) {
-        this.contextMenuElement = contextMenuElement;
-
-        // Close menu on outside click
+        // The menu closes on any click that lands outside of it
         document.addEventListener('click', (event) => {
             if (!this.contextMenuElement.contains(event.target)) {
                 this.close();
             }
         });
-
-        Debug.log('contextMenu initialized');
     }
 
     open(x, y, options, anchorElement = null) {
-        Debug.log('open', x, y, options, anchorElement);
         this.contextMenuElement.innerHTML = '';
         this.anchorElement = anchorElement;
         this.contextMenuElement.classList.remove('hidden');
@@ -71,5 +64,3 @@ class ContextMenu {
         this.contextMenuElement.style.top = top + 'px';
     }
 }
-
-export const contextMenu = new ContextMenu();

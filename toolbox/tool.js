@@ -1,5 +1,5 @@
 import {Shape} from "../const.js";
-import {interpolatePositions} from "../utils.js";
+import {interpolatePositions} from "../geometry.js";
 
 export class Tool {
     constructor(name) {

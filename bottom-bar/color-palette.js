@@ -1,4 +1,4 @@
-import {makeRandomHex, sixBitHexTo0xColor} from "../utils.js";
+import {makeRandomHex, sixBitHexTo0xColor} from "../color.js";
 
 export class ColorPalette {
     constructor(paletteElement, colors) {

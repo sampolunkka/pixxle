@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>s7 integration probe</title>
+<script type=module>
+import {Workspace} from '../workspace/workspace.js';
+import ToolManager from '../toolbox/tool-manager.js';
+import {PencilTool} from '../toolbox/pencil-tool.js';
+import {EraserTool} from '../toolbox/eraser-tool.js';
+import {EyedropperTool} from '../toolbox/eyedropper-tool.js';
+import {Shape, ERASED_SENTINEL} from '../const.js';
+
+function check(name, ok, got) {
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
+}
+
+// DOM pieces, built the way index.html declares them
+const holder = document.createElement('div');
+document.body.appendChild(holder);
+const canvasA = document.createElement('canvas');
+const canvasB = document.createElement('canvas');
+canvasA.className = canvasB.className = 'workspace-canvas';
+holder.append(canvasA, canvasB);
+
+const toolSize = document.createElement('input');
+toolSize.type = 'range'; toolSize.min = '1'; toolSize.max = '16'; toolSize.value = '1';
+const toolShape = document.createElement('select');
+toolShape.innerHTML = '<option value="square">Square</option><option value="circle">Circle</option>';
+document.body.append(toolSize, toolShape);
+
+const palette = {
+    primary: 0xff0000ff,
+    getPrimaryColor() { return this.primary; },
+    setPrimaryColor(color) { this.primary = color; }
+};
+
+const workspace = new Workspace();
+workspace.init(16, 16, [canvasA, canvasB]);
+const layer = workspace.getActiveLayer();
+const ctx = layer.canvas.getContext('2d');
+const canvasPixel = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data).join(',');
+
+const toolManager = new ToolManager(workspace, palette);
+const toolsMap = { pencil: new PencilTool(), eraser: new EraserTool() };
+toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape });
+
+check('boot: default tool is the explicit one', toolManager.activeToolName === 'pencil', toolManager.activeToolName);
+check('boot: tool name strings are lowercase ids', toolsMap.pencil.name === 'pencil' && toolsMap.eraser.name === 'eraser', `${toolsMap.pencil.name}/${toolsMap.eraser.name}`);
+check('boot: no shadow settings map left', toolManager.toolSettings === undefined, JSON.stringify(toolManager.toolSettings ?? null));
+check('boot: inputs mirror the active tool', toolSize.value === '1' && toolShape.value === 'square', `${toolSize.value}/${toolShape.value}`);
+
+// A press-and-release with no move paints through the shared base
+toolManager.onPointerDown({}, { x: 2, y: 2 });
+toolManager.onPointerUp({}, { x: 2, y: 2 });
+check('click: paints one cell', layer.getPixel(2, 2) === 0xff0000ff, layer.getPixel(2, 2)?.toString(16));
+check('click: canvas shows the painted cell', canvasPixel(2, 2) === '255,0,0,255', canvasPixel(2, 2));
+
+// Per-tool setting memory
+toolManager.setActiveToolSize(6);
+check('memory: size lives on the pencil', toolsMap.pencil.size === 6, toolsMap.pencil.size);
+toolManager.setActiveToolShape(Shape.CIRCLE);
+check('memory: shape lives on the pencil', toolsMap.pencil.shape === Shape.CIRCLE, toolsMap.pencil.shape);
+toolManager.setActiveTool('eraser');
+check('memory: eraser brings its own defaults', toolSize.value === '1' && toolShape.value === 'square' && toolsMap.eraser.size === 1, `${toolSize.value}/${toolShape.value}/${toolsMap.eraser.size}`);
+toolManager.setActiveTool('pencil');
+check('memory: pencil returns size 6 and circle', Number(toolSize.value) === 6 && toolShape.value === 'circle', `${toolSize.value}/${toolShape.value}`);
+check('memory: eraser shape untouched', toolsMap.eraser.shape === Shape.SQUARE, toolsMap.eraser.shape);
+
+// Hover preview is staged, never committed
+toolManager.onPointerMove({}, { x: 12, y: 12 });
+check('hover: staged only', layer.stagedIdx.size > 0 && layer.getPixel(12, 12) !== 0xff0000ff, `${layer.stagedIdx.size}/${layer.getPixel(12, 12)}`);
+toolManager.onPointerUp({}, { x: 12, y: 12 });
+check('hover: release without press commits nothing', layer.getPixel(12, 12) === 0x00000000, layer.getPixel(12, 12)?.toString(16));
+
+// Eraser clears rather than painting white
+toolManager.setActiveTool('eraser');
+toolManager.onPointerDown({}, { x: 2, y: 2 });
+toolManager.onPointerUp({}, { x: 2, y: 2 });
+check('eraser: model holds the erased sentinel', layer.getPixel(2, 2) === ERASED_SENTINEL, layer.getPixel(2, 2)?.toString(16));
+check('eraser: canvas is cleared there', canvasPixel(2, 2) === '0,0,0,0', canvasPixel(2, 2));
+
+// Undo / redo through the shared base
+toolManager.setActiveTool('pencil');
+toolManager.setActiveToolSize(1);
+toolManager.onPointerDown({}, { x: 6, y: 1 });
+toolManager.onPointerUp({}, { x: 6, y: 1 });
+const entriesAfterStrokes = workspace.history.entries.length;
+workspace.undo();
+check('undo: reverts the stroke', layer.getPixel(6, 1) === 0x00000000, layer.getPixel(6, 1)?.toString(16));
+workspace.redo();
+check('redo: restores the stroke', layer.getPixel(6, 1) === 0xff0000ff, layer.getPixel(6, 1)?.toString(16));
+check('history: one entry per stroke', entriesAfterStrokes === 3, entriesAfterStrokes);
+
+// Drawing with a size-5 circle at a new spot (shape memory reaches shapePixels)
+toolManager.setActiveTool('pencil');
+toolManager.setActiveToolSize(5);
+toolManager.onPointerMove({}, { x: 4, y: 4 });
+check('circle size 5: hover stages 13 cells', layer.stagedIdx.size === 13, layer.stagedIdx.size);
+toolManager.onPointerDown({}, { x: 4, y: 4 });
+toolManager.onPointerUp({}, { x: 4, y: 4 });
+check('circle size 5: committed centred on the cursor', layer.getPixel(4, 4) === 0xff0000ff, layer.getPixel(4, 4)?.toString(16));
+
+// Eyedropper receives the context object
+new EyedropperTool().onPointerDown({ workspace, palette }, 4, 4);
+check('eyedropper: reads through context.workspace and writes context.palette', palette.primary === 0xff0000ff, palette.primary?.toString(16));
+</script>
+
+<script type=module>
+function check(name, ok, got) {
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
+}
+
+const select = document.createElement('select');
+select.innerHTML = '<option value="square">Square</option><option value="circle">Circle</option>';
+document.body.appendChild(select);
+
+check('select has a value property to read', typeof select.value !== 'undefined', String(select.value));
+select.value = 'circle';
+check('select.value write sticks', select.value === 'circle', select.value);
+check('select.value write moves the selection',
+    select.options[select.selectedIndex].value === 'circle',
+    `${select.selectedIndex}/${select.options[select.selectedIndex]?.value}`);
+
+const range = document.createElement('input');
+range.type = 'range'; range.min = '1'; range.max = '16'; range.value = '1';
+document.body.appendChild(range);
+range.value = 6;
+check('range input value write sticks', Number(range.value) === 6, range.value);
+</script>
