@@ -27,7 +27,7 @@ export class LayerModel {
 
     setPixel(x, y, color) {
         // Check bounds
-        if ((x || y) < 0 || x >= this.width || y >= this.height) return;
+        if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
 
         const idx = y * this.width + x;
 
