@@ -20,7 +20,6 @@ export class Layer {
 
         // Overlay (staged) model
         this.overlay = new LayerModel(width, height, TRANSPARENT_SENTINEL);
-        this.previousOverlay = null;
 
         // Canvas setup
         this.canvas = canvasElement;
@@ -46,16 +45,16 @@ export class Layer {
             delta.before.push({
                 x,
                 y,
-                color: this.model.pixels[idx]
+                color: this.model.read(idx)
             });
 
             delta.after.push({
                 x,
                 y,
-                color: this.overlay.pixels[idx]
+                color: this.overlay.read(idx)
             });
 
-            this.model.pixels[idx] = this.overlay.pixels[idx];
+            this.model.write(idx, this.overlay.read(idx));
         }
 
         this.overlay.clearDirty();
@@ -73,12 +72,12 @@ export class Layer {
             if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
 
             // Check if already staged with the same color
-            if (this.overlay.pixels[idx] === color) continue;
+            if (this.overlay.read(idx) === color) continue;
 
             // Check if pixel is committed with the same color
-            if (this.model.pixels[idx] === color) continue;
+            if (this.model.read(idx) === color) continue;
 
-            this.overlay.pixels[idx] = color;
+            this.overlay.write(idx, color);
             this.overlay.markDirty(idx);
             this.stagedIdx.add(idx);
         }
@@ -87,7 +86,7 @@ export class Layer {
     // Call when for example hovering with tool and moving without drawing
     clearStaged() {
         for (const idx of this.stagedIdx) {
-            this.overlay.pixels[idx] = TRANSPARENT_SENTINEL;
+            this.overlay.write(idx, TRANSPARENT_SENTINEL);
             this.overlay.markDirty(idx);
         }
         this.stagedIdx.clear();
@@ -106,7 +105,7 @@ export class Layer {
     }
 
     clear() {
-        this.model = new LayerModel(this.width, this.height, this.bgColor);
+        this.model.clear(this.bgColor);
         this.renderInitial();
     }
 

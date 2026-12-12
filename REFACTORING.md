@@ -27,8 +27,8 @@ This file is the refactor's only durable memory. Update it in **every** step com
 |---|---|
 | Branch | `qwen-refactor` |
 | Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
-| Steps completed | S1, S2, S3 (all six sub-fixes) — **S4 is next** |
-| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); `index.js` 224 lines, width/height/size are numbers, `LayerModel.setPixel` guard explicit, `getPixel` returns `null` out of bounds, `Layer.getPixel` added, undo/redo layer-guarded, download revokes its URL, `Layer.zIndex` honours the ctor argument |
+| Steps completed | S1, S2, S3, S4 — **S5 is next** |
+| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes committed as `S3.1`…`S3.6`; `grep -rn "\\.pixels\\b" workspace/` now matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`allIndices`/`markAllDirty` API in place, dead `previousOverlay` field removed) |
 
 **Find the next step before opening any source file:**
 
@@ -138,7 +138,7 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 | S1 | Housekeeping | Add `.gitignore` for `.idea/`, `.DS_Store` | Repo noise | — | XS | None | `git status` clean | [x] |
 | S2 | Delete dead code, fix lies | Remove `preview-window.js` and its CSS; remove orphan HTML nodes; fix unused imports and misleading comments; gate the 10 logs behind one opt-in flag; add the missing locked-layer rule | 2, 3, 4, 21, 22, 23, 24, 34, 38 | — | S | Low | Full smoke pass | [x] |
 | S3 | Fix latent bugs | Explicit bounds check, bounds-safe `getPixel`, null-guard undo/redo, numeric coercion of inputs, export hygiene, `Layer.getPixel` | 5, 6, 7, 15, 18 | S2 | S | Med | Click-only draw at 1× and 64×; undo across a deleted layer | [x] |
-| S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom | [ ] |
+| S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom | [x] |
 | S5 | Unify dirty + commit | One dirty channel; `commit()` marks the model dirty so `force: true` is unnecessary; one render point | 9, 10, 11 | S4 | S | Med | Click without moving paints; undo renders; iteration counts small | [ ] |
 | S6 | Extract history | `workspace/history.js` with `record` / `undoEntry` / `redoEntry` / `dropEntriesFor` | 13, 14, 15, 26 | S5 | M | Med-High | undo → undo → redo → redo; delete a mid-history layer then undo | [ ] |
 | S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory | [ ] |

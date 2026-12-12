@@ -19,6 +19,34 @@ export class LayerModel {
         this.dirtyPixels.add(idx);
     }
 
+    markAllDirty() {
+        this.dirtyPixels.clear();
+        for (let i = 0; i < this.pixels.length; i++) this.dirtyPixels.add(i);
+    }
+
+    allIndices() {
+        const indices = new Set();
+        for (let i = 0; i < this.pixels.length; i++) indices.add(i);
+        return indices;
+    }
+
+    dirtyIndices() {
+        return this.dirtyPixels;
+    }
+
+    has(idx) {
+        return idx >= 0 && idx < this.pixels.length;
+    }
+
+    read(idx) {
+        return this.has(idx) ? this.pixels[idx] : null;
+    }
+
+    write(idx, color) {
+        if (!this.has(idx)) return;
+        this.pixels[idx] = color;
+    }
+
     setPixels(pixels) {
         for (let i = 0; i < pixels.length; i++) {
             this.setPixel(pixels[i].x, pixels[i].y, pixels[i].color);
@@ -42,9 +70,9 @@ export class LayerModel {
         return this.pixels[y * this.width + x];
     }
 
-    clear() {
-        this.pixels.fill(TRANSPARENT_SENTINEL);
-        this.dirtyPixels = new Set(Array.from({length: this.width * this.height}, (_, i) => i));
+    clear(fill = TRANSPARENT_SENTINEL) {
+        this.pixels.fill(fill);
+        this.markAllDirty();
     }
 
     clearDirty() {

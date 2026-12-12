@@ -22,19 +22,19 @@ export class LayerRenderer {
 
     render({force = false}) {
         const width = this.layer.width;
-        const committed = this.layer.model.pixels;
-        const staged = this.layer.overlay.pixels;
+        const committed = this.layer.model;
+        const staged = this.layer.overlay;
 
         let dirty;
         // Render only dirty pixels
         if (!force) {
             dirty = new Set([
-                ...this.layer.model.dirtyPixels,
-                ...this.layer.overlay.dirtyPixels
+                ...committed.dirtyIndices(),
+                ...staged.dirtyIndices()
             ]);
         } else {
             // Force render all
-            dirty = new Set(Array.from({length: width * this.layer.height}, (_, i) => i))
+            dirty = committed.allIndices();
         }
 
         let iterations = 0;
@@ -43,7 +43,8 @@ export class LayerRenderer {
             const y = Math.floor(i / width);
 
             // Draw staged pixel (overlay) if it exists, otherwise draw committed pixel (model)
-            const color = staged[i] !== TRANSPARENT_SENTINEL ? staged[i] : committed[i];
+            const stagedColor = staged.read(i);
+            const color = stagedColor !== TRANSPARENT_SENTINEL ? stagedColor : committed.read(i);
             if (color === TRANSPARENT_SENTINEL || color === ERASED_SENTINEL) {
                 this.ctx.clearRect(x, y, 1, 1);
             } else {
