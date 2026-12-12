@@ -21,43 +21,48 @@ export class LayerRenderer {
     }
 
     render({force = false}) {
-        const width = this.layer.width;
-        const committed = this.layer.model;
-        const staged = this.layer.overlay;
-
-        let dirty;
+        let dirty = null;
         // Render only dirty pixels: committed model dirty set plus the currently staged cells
         if (!force) {
             dirty = new Set([
-                ...committed.dirtyIndices(),
+                ...this.layer.model.dirtyIndices(),
                 ...this.layer.stagedIdx
             ]);
-        } else {
-            // Force render all
-            dirty = committed.allIndices();
         }
 
         let iterations = 0;
-        for (const i of dirty) {
-            const x = i % width;
-            const y = Math.floor(i / width);
-
-            // Draw staged pixel (overlay) if it exists, otherwise draw committed pixel (model)
-            const stagedColor = staged.read(i);
-            const color = stagedColor !== TRANSPARENT_SENTINEL ? stagedColor : committed.read(i);
-            if (color === TRANSPARENT_SENTINEL || color === ERASED_SENTINEL) {
-                this.ctx.clearRect(x, y, 1, 1);
-            } else {
-                this.ctx.fillStyle = intToSixBitHex(color);
-                this.ctx.fillRect(x, y, 1, 1);
+        if (force) {
+            // Force render all
+            for (let i = 0; i < this.layer.width * this.layer.height; i++) {
+                this.#paint(i);
+                iterations += 1;
             }
-
-            iterations += 1;
+        } else {
+            for (const i of dirty) {
+                this.#paint(i);
+                iterations += 1;
+            }
         }
 
         Debug.log('render ran for', iterations, 'iterations');
 
-
         this.layer.model.clearDirty();
+    }
+
+    #paint(idx) {
+        const width = this.layer.width;
+        const x = idx % width;
+        const y = Math.floor(idx / width);
+
+        // Draw staged pixel (overlay) if it exists, otherwise draw committed pixel (model)
+        const stagedColor = this.layer.overlay.read(idx);
+        const color = stagedColor !== TRANSPARENT_SENTINEL ? stagedColor : this.layer.model.read(idx);
+
+        if (color === TRANSPARENT_SENTINEL || color === ERASED_SENTINEL) {
+            this.ctx.clearRect(x, y, 1, 1);
+        } else {
+            this.ctx.fillStyle = intToSixBitHex(color);
+            this.ctx.fillRect(x, y, 1, 1);
+        }
     }
 }

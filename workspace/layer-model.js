@@ -24,12 +24,6 @@ export class LayerModel {
         for (let i = 0; i < this.pixels.length; i++) this.dirtyPixels.add(i);
     }
 
-    allIndices() {
-        const indices = new Set();
-        for (let i = 0; i < this.pixels.length; i++) indices.add(i);
-        return indices;
-    }
-
     dirtyIndices() {
         return this.dirtyPixels;
     }
