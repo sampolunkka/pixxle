@@ -4,6 +4,9 @@
 <p>Open the console: one PASS/FAIL line per check. Nothing here is imported by <code>index.html</code>.</p>
 <script type=module>
 import {History} from '../workspace/history.js';
+import {shapePixels, squarePixels, circlePixels} from '../utils.js';   // becomes '../shapes.js' at S11
+import {interpolatePositions} from '../utils.js';                    // becomes '../geometry.js' at S11
+import {Shape} from '../const.js';
 
 function check(name, ok, got) {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
@@ -61,4 +64,40 @@ for (let i = 0; i < 101; i++) capped.record({ layerId: 1, delta: `s${i}` });
 check('history: 101 records leave 100 entries', capped.entries.length === 100, capped.entries.length);
 check('history: oldest entry dropped is s0', capped.entries[0].delta === 's1', capped.entries[0].delta);
 check('history: undo still works at the cap', capped.undoEntry().delta === 's100', capped.undoEntry().delta);
+
+// Shapes: a size-5 square fills its 5x5 bounding box
+const square = squarePixels(3, 3, 0xff0000ff, 5);
+const squareKeys = new Set(square.map(p => `${p.x},${p.y}`));
+check('shapes: square size 5 area', square.length === 25, square.length);
+check('shapes: square spans x/y 1..5',
+    squareKeys.size === 25 && [1, 2, 3, 4, 5].every(x => [1, 2, 3, 4, 5].every(y => squareKeys.has(`${x},${y}`))),
+    squareKeys.size);
+
+// Shapes: a size-5 circle is 13 pixels and mirror-symmetric about its centre
+const circle = circlePixels(3, 3, 0xff0000ff, 5);
+const circleKeys = new Set(circle.map(p => `${p.x},${p.y}`));
+check('shapes: circle size 5 area', circle.length === 13, circle.length);
+check('shapes: circle is symmetric about (3, 3)',
+    circle.every(p => circleKeys.has(`${6 - p.x},${6 - p.y}`)),
+    circle.filter(p => !circleKeys.has(`${6 - p.x},${6 - p.y}`)).map(p => `${p.x},${p.y}`).join(','));
+
+// shapePixels dispatches on the shape, unknown shape falls back to one pixel
+const key = (pixels) => pixels.map(p => `${p.x},${p.y},${p.color.toString(16)}`).join('|');
+check('shapes: shapePixels dispatches circle', key(shapePixels(3, 3, 0xff0000ff, Shape.CIRCLE, 5)) === key(circle), key(shapePixels(3, 3, 0xff0000ff, Shape.CIRCLE, 5)));
+check('shapes: shapePixels dispatches square', key(shapePixels(3, 3, 0xff0000ff, Shape.SQUARE, 5)) === key(square), key(shapePixels(3, 3, 0xff0000ff, Shape.SQUARE, 5)));
+const single = shapePixels(3, 3, 0xff0000ff, 'triangle', 5);
+check('shapes: unknown shape returns exactly one pixel', single.length === 1 && single[0].x === 3 && single[0].y === 3, JSON.stringify(single));
+
+// Interpolation: a fast drag must not leave gaps
+const path = Array.from(interpolatePositions(0, 0, 7, 3));
+check('interp: starts at the first cell', path[0].x === 0 && path[0].y === 0, JSON.stringify(path[0]));
+check('interp: ends at the last cell', path.at(-1).x === 7 && path.at(-1).y === 3, JSON.stringify(path.at(-1)));
+check('interp: consecutive cells differ by at most 1 per axis',
+    path.every((p, i) => i === 0 || (Math.abs(p.x - path[i - 1].x) <= 1 && Math.abs(p.y - path[i - 1].y) <= 1)),
+    path.map(p => `${p.x},${p.y}`).join(' '));
+const steepPath = Array.from(interpolatePositions(0, 0, 3, 9));
+check('interp: steep path stays gapless and ends on target',
+    steepPath.at(-1).x === 3 && steepPath.at(-1).y === 9 &&
+    steepPath.every((p, i) => i === 0 || (Math.abs(p.x - steepPath[i - 1].x) <= 1 && Math.abs(p.y - steepPath[i - 1].y) <= 1)),
+    steepPath.map(p => `${p.x},${p.y}`).join(' '));
 </script>

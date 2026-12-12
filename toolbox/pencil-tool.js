@@ -1,47 +1,13 @@
 import {Shape} from "../const.js";
-import {Tool} from "./tool.js";
-import {shapePixels} from "../utils.js";
+import {PaintTool} from "./paint-tool.js";
 
-export class PencilTool extends Tool {
+export class PencilTool extends PaintTool {
     constructor() {
-        super('Pencil');
+        super('pencil');
         this.shape = Shape.SQUARE;
-        this.size = 1;
-
-        this.drawing = false;
     }
 
-    onPointerDown(workspace, x, y, colorPalette) {
-        this.drawing = true;
-        this.resetInterpolation();
-        this.drawInterpolated(workspace, x, y, colorPalette);
-    }
-
-    onPointerMove(workspace, x, y, colorPalette) {
-        const color = colorPalette.getPrimaryColor();
-        if (color === null) return;
-
-        if (this.drawing) {
-            this.drawInterpolated(workspace, x, y, colorPalette);
-        } else {
-            workspace.stage(shapePixels(x, y, color, this.shape, this.size), true);
-        }
-    }
-
-    onPointerUp(workspace, x, y, colorPalette) {
-        if (this.drawing) {
-            workspace.commit();
-            this.drawing = false;
-            this.resetInterpolation();
-        }
-    }
-
-    drawInterpolated(workspace, x, y, colorPalette) {
-        const color = colorPalette.getPrimaryColor();
-        if (color === null) return;
-
-        this.interpolateTo(x, y, (px, py) => {
-            workspace.stage(shapePixels(px, py, color, this.shape, this.size));
-        });
+    paintColor(palette) {
+        return palette.getPrimaryColor();
     }
 }

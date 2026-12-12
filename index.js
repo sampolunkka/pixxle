@@ -213,7 +213,7 @@ setupForm.addEventListener('submit', (e) => {
 
     workspace.init(width, height, [foregroundCanvas]);
     viewport.init(width, height);
-    toolManager.init(toolsMap);
+    toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape });
     contextMenu.init(contextMenuElement);
     inputController.init();
 

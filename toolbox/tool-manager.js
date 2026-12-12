@@ -6,61 +6,57 @@ export default class ToolManager {
         this.colorPalette = colorPalette;
 
         this.tools = null;
+        this.activeToolName = null;
+        this.sizeInput = null;
+        this.shapeSelect = null;
         this.lastCell = null;
     }
 
-    init(toolsMap) {
+    init(toolsMap, { defaultName, sizeInput, shapeSelect }) {
         this.tools = toolsMap;
-        this.activeToolName = Object.keys(toolsMap)[0];
-        this.toolSettings = {};
+        this.sizeInput = sizeInput;
+        this.shapeSelect = shapeSelect;
 
-        // Set tool defaults
-        for (const name of Object.keys(toolsMap)) {
-            this.toolSettings[name] = { size: 1, shape: 'square' };
-        }
+        this.setActiveTool(defaultName);
 
         Debug.log(`toolManager initialized with tools: ${Object.keys(toolsMap).join(', ')}`);
     }
 
     setActiveTool(name) {
-        if (!this.tools[name]) return;
+        const tool = this.tools[name];
+        if (!tool) return;
 
-        // Save current tool settings for prev tool
-        if (this.activeToolName) {
-            this.toolSettings[this.activeToolName] = {
-                size: Number(document.getElementById('tool-size').value),
-                shape: document.getElementById('tool-shape').value
-            };
-        }
         this.activeToolName = name;
 
-        // Restore tool settings for newly active tool
-        const { size, shape } = this.toolSettings[name];
-        document.getElementById('tool-size').value = size;
-        document.getElementById('tool-shape').value = shape;
+        // Size and shape live on the tool, so per-tool memory needs no separate map
+        this.sizeInput.value = tool.size;
+        this.shapeSelect.value = tool.shape;
     }
 
     onPointerDown(e, coords) {
-        this.getActiveTool().onPointerDown(this.workspace, coords.x, coords.y, this.colorPalette);
+        const context = this.#context();
+        this.getActiveTool().onPointerDown(context, coords.x, coords.y);
         this.lastCell = coords;
         this.workspace.update();
     }
 
     onPointerMove(e, coords) {
         if (this.lastCell?.x === coords.x && this.lastCell?.y === coords.y) return;
-        this.getActiveTool().onPointerMove(this.workspace, coords.x, coords.y, this.colorPalette);
+        const context = this.#context();
+        this.getActiveTool().onPointerMove(context, coords.x, coords.y);
         this.lastCell = coords;
         this.workspace.update();
     }
 
     onPointerUp(e, coords) {
-        this.getActiveTool().onPointerUp(this.workspace, coords.x, coords.y, this.colorPalette);
+        const context = this.#context();
+        this.getActiveTool().onPointerUp(context);
         this.lastCell = null;
         this.workspace.update();
     }
 
     setActiveToolSize(size) {
-        this.getActiveTool().size = size;
+        this.getActiveTool().size = Number(size);
     }
 
     setActiveToolShape(shape) {
@@ -69,5 +65,10 @@ export default class ToolManager {
 
     getActiveTool() {
         return this.tools[this.activeToolName];
+    }
+
+    // Tools get the collaborators they need, never the raw Event
+    #context() {
+        return { workspace: this.workspace, palette: this.colorPalette };
     }
 }

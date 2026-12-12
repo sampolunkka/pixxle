@@ -27,8 +27,8 @@ This file is the refactor's only durable memory. Update it in **every** step com
 |---|---|
 | Branch | `qwen-refactor` |
 | Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
-| Steps completed | S1, S2, S3, S4, S5, S6 - **S7 is next** |
-| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty, `dev/self-check.html` prints 14 PASS lines and no FAIL |
+| Steps completed | S1, S2, S3, S4, S5, S6, S7 - **S8 is next** |
+| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty; S7: `toolbox/paint-tool.js` holds the shared stroke template (`PencilTool`/`EraserTool` are colour hooks only), size/shape/drawing live on `Tool`, `ToolManager.init(toolsMap, {defaultName, sizeInput, shapeSelect})` replaces the shadow `toolSettings` map (no `document.getElementById` left in `toolbox/`), tools receive a `{workspace, palette}` context instead of the raw `Event`, `dev/self-check.html` prints 25 PASS lines and no FAIL (`shapes:` and `interp:` sections added) |
 
 **Find the next step before opening any source file:**
 
@@ -75,7 +75,7 @@ One step = one commit, message `S<n>: <what> (<smell ids>)`. If a step fails the
 | Bootstrap / UI glue | `index.js`, `index.html`, `styles.css` | DOM wiring, tool buttons, layer panel, save/download modal, setup form |
 | Document data | `workspace/workspace.js`, `layer.js`, `layer-model.js`, `layer-renderer.js`, `history.js` | Layers, `Uint32Array` pixels, staged overlay, dirty-set rendering, undo/redo history in `history.js` |
 | View | `controller/viewport.js` | Zoom/pan → CSS transforms, grid and checkerboard sync |
-| Input | `controller/input-controller.js`, `toolbox/tool-manager.js`, `toolbox/tool.js`, `pencil-tool.js`, `eraser-tool.js`, `eyedropper-tool.js` | Window events → tool handlers → `workspace.stage` / `workspace.commit` |
+| Input | `controller/input-controller.js`, `toolbox/tool-manager.js`, `toolbox/tool.js`, `paint-tool.js`, `pencil-tool.js`, `eraser-tool.js`, `eyedropper-tool.js` | Window events → tool handlers → `workspace.stage` / `workspace.commit` |
 | Shared | `utils.js`, `const.js`, `context-menu/custom-context-menu.js`, `bottom-bar/color-palette.js`, `preview-window.js` | Math/colour helpers, sentinels, context menu, palette, orphan preview module |
 
 ## 3. Code smells found
@@ -141,7 +141,7 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 | S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom | [x] |
 | S5 | Unify dirty + commit | One dirty channel; `commit()` marks the model dirty so `force: true` is unnecessary; one render point | 9, 10, 11 | S4 | S | Med | Click without moving paints; undo renders; iteration counts small | [x] |
 | S6 | Extract history | `workspace/history.js` with `record` / `undoEntry` / `redoEntry` / `dropEntriesFor` | 13, 14, 15, 26 | S5 | M | Med-High | undo → undo → redo → redo; delete a mid-history layer then undo | [x] |
-| S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory | [ ] |
+| S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory | [x] |
 | S8 | Tool panel module | `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs | 1, 16, 17 | S7 | M | Med | Switch tools by button; disabled buttons inert | [ ] |
 | S9 | Layers panel module | `workspace/layers-panel.js` owns the layer list and context-menu wiring | 1, 27, 28, 34 | S6, S8 | L | High | Add / select / delete / locked / last-layer behaviours | [ ] |
 | S10 | Download flow module | Extract save / export / modal toggling | 1, 19, 34 | S9 | S | Low | Save, cancel, save-then-cancel | [ ] |

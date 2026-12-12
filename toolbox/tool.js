@@ -1,20 +1,28 @@
+import {Shape} from "../const.js";
 import {interpolatePositions} from "../utils.js";
 
 export class Tool {
     constructor(name) {
         this.name = name;
         this.lastPosition = null;
+
+        // The tool instance is the only settings source: switching tools cannot restore stale values
+        this.size = 1;
+        this.shape = Shape.SQUARE;
+        this.drawing = false;
     }
 
-    onPointerDown(workspace, x, y, colorPalette) {
+    // context = { workspace, palette }, built once per handler by ToolManager.
+    // These stubs document the contract for tools that do not paint (EyedropperTool).
+    onPointerDown(context, x, y) {
         throw new Error('onPointerDown() must be implemented by subclass');
     }
 
-    onPointerMove(workspace, x, y, colorPalette) {
+    onPointerMove(context, x, y) {
         throw new Error('onPointerMove() must be implemented by subclass');
     }
 
-    onPointerUp(workspace, x, y, colorPalette) {
+    onPointerUp(context) {
         throw new Error('onPointerUp() must be implemented by subclass');
     }
 
