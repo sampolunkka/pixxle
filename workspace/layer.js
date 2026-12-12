@@ -1,7 +1,7 @@
 import {LayerRenderer} from './layer-renderer.js';
 import {LayerModel} from './layer-model.js';
 import {TRANSPARENT_SENTINEL} from '../const.js';
-import {Shape} from '../const.js';
+import {Debug} from '../debug.js';
 
 export class Layer {
     constructor(width, height, canvasElement, fillColor = TRANSPARENT_SENTINEL, locked = false, zIndex = 0) {
@@ -30,7 +30,7 @@ export class Layer {
         this.renderer = new LayerRenderer(this, this.canvas);
         //UUID
         this.id = crypto.randomUUID();
-        console.log(`Layer created with id: ${this.id} canvasElement: ${canvasElement}, width: ${width}, height: ${height}, fillColor: ${fillColor}, locked: ${locked}, zIndex: ${zIndex}`);
+        Debug.log(`Layer created with id: ${this.id} canvasElement: ${canvasElement}, width: ${width}, height: ${height}, fillColor: ${fillColor}, locked: ${locked}, zIndex: ${zIndex}`);
     }
 
     commit() {

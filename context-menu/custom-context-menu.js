@@ -1,3 +1,5 @@
+import {Debug} from "../debug.js";
+
 class ContextMenu {
     constructor() {
         this.contextMenuElement = null;
@@ -15,11 +17,11 @@ class ContextMenu {
             }
         });
 
-        console.log('contextMenu initialized');
+        Debug.log('contextMenu initialized');
     }
 
     open(x, y, options, anchorElement = null) {
-        console.log('open', x, y, options, anchorElement);
+        Debug.log('open', x, y, options, anchorElement);
         this.contextMenuElement.innerHTML = '';
         this.anchorElement = anchorElement;
         this.contextMenuElement.classList.remove('hidden');

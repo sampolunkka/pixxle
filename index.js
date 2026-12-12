@@ -6,6 +6,7 @@ import {EraserTool} from "./toolbox/eraser-tool.js";
 import {ColorPalette} from "./bottom-bar/color-palette.js";
 import {InputController} from "./controller/input-controller.js";
 import {Viewport} from "./controller/viewport.js";
+import {Debug} from "./debug.js";
 
 const setupForm = document.getElementById('setup');
 const foregroundCanvas = document.getElementById('foreground-canvas');
@@ -31,17 +32,9 @@ const contextMenuElement = document.getElementById('custom-context-menu');
 
 const toolButtons = document.querySelectorAll('.button-tool');
 
-let zoom = 1;
-const maxZoom = 500;
-let width = 0;
-let height = 0;
-
-let panX = 0, panY = 0;
-
 const toolsMap = {
     pencil: new PencilTool(),
-    eraser: new EraserTool()/*,
-    eyedropper: new EyedropperTool()*/
+    eraser: new EraserTool()
 };
 
 const colors = [
@@ -57,7 +50,7 @@ const colors = [
     "#c8d6e5", // light gray-blue
 ];
 
-const viewport = new Viewport({canvasStack, pixelGrid, checkerboard});
+const viewport = new Viewport({canvasStack, pixelGrid, checkerboard}, 64);
 const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
 const toolManager = new ToolManager(workspace, colorPalette);
@@ -132,7 +125,7 @@ layersList.addEventListener('click', (e) => {
     if (!btn || btn.classList.contains('locked')) return;
     const match = btn.dataset.layer && btn.dataset.layer.match(/^(\d+)$/);
     if (match) {
-        console.log("Selecting layer", match[1]);
+        Debug.log("Selecting layer", match[1]);
         const idx = parseInt(match[1], 10);
         workspace.setActiveLayer(idx);
         renderLayersPanel();
@@ -214,8 +207,8 @@ layersList.addEventListener('contextmenu', (e) => {
 setupForm.addEventListener('submit', (e) => {
     e.preventDefault();
 
-    width = document.getElementById('width').value;
-    height = document.getElementById('height').value;
+    const width = document.getElementById('width').value;
+    const height = document.getElementById('height').value;
 
     workspace.init(width, height, [foregroundCanvas]);
     viewport.init(width, height);

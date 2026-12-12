@@ -1,4 +1,5 @@
 import {TRANSPARENT_SENTINEL} from "../const.js";
+import {Debug} from "../debug.js";
 
 export class LayerModel {
     constructor(width, height, fill = TRANSPARENT_SENTINEL) {
@@ -11,7 +12,7 @@ export class LayerModel {
             this.pixels.fill(fill);
         }
 
-        console.log('LayerModel created:', width, height);
+        Debug.log('LayerModel created:', width, height);
     }
 
     markDirty(idx) {

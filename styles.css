@@ -42,19 +42,7 @@ body {
     overflow: hidden;
 }
 
-h1 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
 
-h2 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--text-primary);
-}
 
 .panel {
     background: var(--background-secondary);
@@ -93,12 +81,6 @@ label {
     z-index: 999;
 }
 
-.context-top-right {
-    position: absolute;
-    right: var(--side-gap);
-    top: var(--top-gap);
-    z-index: 999;
-}
 
 .context-bottom-left {
     position: absolute;
@@ -133,31 +115,12 @@ label {
     gap: 8px;
 }
 
-.inline-setup {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
 
 .inline-setup input[type="number"] {
     width: 64px;
 }
 
-.bg-label {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 13px;
-    color: var(--text-secondary);
-}
 
-.top-bar input[type="color"] {
-    width: 28px;
-    height: 22px;
-    padding: 0;
-    border: none;
-    background: transparent;
-}
 
 .left-bar {
     position: fixed;
@@ -176,13 +139,6 @@ label {
     left: var(--side-gap);
 }
 
-.panel-document-settings {
-    width: 140px;
-    padding: 12px;
-    flex-direction: column;
-    gap: 10px;
-    align-items: stretch;
-}
 
 .tool-label {
     margin-left: 12px;
@@ -191,81 +147,15 @@ label {
     gap: 4px;
 }
 
-.panel-color label {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
 
-.panel-preview {
-    width: var(--preview-w);
-    min-width: 140px;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-    overflow: hidden;
-}
 
-.preview-viewport {
-    height: var(--preview-h);
-    width: var(--preview-w);
-    max-height: calc(100% - 44px);
-    max-width: 100%;
-    overflow: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px;
-    background: transparent;
-    border: 1px solid var(--border-secondary);
-    box-sizing: border-box;
-    min-width: 0;
-    min-height: 0;
-    flex: 1 1 auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-}
 
-.preview-viewport::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-}
 
-.preview-viewport::-webkit-scrollbar-track {
-    background: var(--scroll-track);
-    border-radius: 8px;
-}
 
-.preview-viewport::-webkit-scrollbar-thumb {
-    background: var(--scroll-thumb);
-    border-radius: 8px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-}
 
-.preview-viewport::-webkit-scrollbar-thumb:hover {
-    background: var(--scroll-thumb-hover);
-}
 
-.preview-viewport::-webkit-scrollbar-corner {
-    background: var(--scroll-track);
-}
 
-.preview-viewport .canvas-preview {
-    display: block;
-    max-width: none;
-    max-height: none;
-    image-rendering: pixelated;
-    flex: 0 0 auto;
-}
 
-.panel-row {
-    display: flex;
-    flex-direction: row;
-    gap: 8px;
-    width: 100%;
-}
 
 .workspace {
     width: 100vw;
@@ -325,10 +215,6 @@ label {
 
 
 /* tools/buttons */
-.icon-tool {
-    width: 20px;
-    height: 20px;
-}
 
 .button-layer {
     color: var(--text-secondary);
@@ -353,9 +239,11 @@ label {
     border-color: var(--border-primary);
 }
 
-.icon-tool {
-    margin: 0;
+.button-layer.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
+
 
 .button-swatch, .button-tool {
     display: grid;
@@ -492,10 +380,6 @@ label {
     appearance: none;
 }
 
-.modal-default-row input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-}
 
 .button-primary {
     padding: 8px 14px;
@@ -580,10 +464,6 @@ label {
     background: var(--background-tertiary);
 }
 
-.custom-menu .menu-item.disabled {
-    opacity: 0.5;
-    pointer-events: none;
-}
 
 /* utilities */
 .hidden {

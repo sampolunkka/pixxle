@@ -19,13 +19,7 @@ export class InputController extends EventTarget {
         window.addEventListener('wheel', e => this.onWheel(e), {passive: false});
         window.addEventListener('keydown', e => this.onKeyDown(e));
         window.addEventListener("contextmenu",e => e.preventDefault(), false);
-        /*
-        window.addEventListener('wheel',       e => this.#emit('wheel', e), {passive: false});
-        window.addEventListener('keydown',     e => this.#emit('key', e));
-        */
     }
-
-    on
 
     onPointerDown(e) {
         if (this.disableInput) return;
@@ -64,7 +58,6 @@ export class InputController extends EventTarget {
         } else if (e.key.toLowerCase() === 'y') {
             this.workspace.redo();
         }
-        //this.viewport.onKeyDown(e);
     }
 
     #getGridCoords(e) {
@@ -74,7 +67,4 @@ export class InputController extends EventTarget {
             e.clientY,
             this.viewport.getZoom());
     }
-
-    // TODO: Add window panning and zooming support
-    // TODO: Add context menu support
 }

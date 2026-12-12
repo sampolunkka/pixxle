@@ -27,8 +27,8 @@ This file is the refactor's only durable memory. Update it in **every** step com
 |---|---|
 | Branch | `qwen-refactor` |
 | Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
-| Steps completed | none — **S1 is next** |
-| Evidence | no `.gitignore` at the repo root; `preview-window.js` still present; `index.js` still 233 lines |
+| Steps completed | S1, S2 — **S3 is next** |
+| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); `index.js` 226 lines with no `zoom`/`panX` bindings |
 
 **Find the next step before opening any source file:**
 
@@ -135,8 +135,8 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 
 | Step | Category | What to do | Solves | Depends on | Effort | Risk | Validation | Status |
 |---|---|---|---|---|---|---|---|---|
-| S1 | Housekeeping | Add `.gitignore` for `.idea/`, `.DS_Store` | Repo noise | — | XS | None | `git status` clean | [ ] |
-| S2 | Delete dead code, fix lies | Remove `preview-window.js` and its CSS; remove orphan HTML nodes; fix unused imports and misleading comments; gate the 10 logs behind one opt-in flag; add the missing locked-layer rule | 2, 3, 4, 21, 22, 23, 24, 34, 38 | — | S | Low | Full smoke pass | [ ] |
+| S1 | Housekeeping | Add `.gitignore` for `.idea/`, `.DS_Store` | Repo noise | — | XS | None | `git status` clean | [x] |
+| S2 | Delete dead code, fix lies | Remove `preview-window.js` and its CSS; remove orphan HTML nodes; fix unused imports and misleading comments; gate the 10 logs behind one opt-in flag; add the missing locked-layer rule | 2, 3, 4, 21, 22, 23, 24, 34, 38 | — | S | Low | Full smoke pass | [x] |
 | S3 | Fix latent bugs | Explicit bounds check, bounds-safe `getPixel`, null-guard undo/redo, numeric coercion of inputs, export hygiene, `Layer.getPixel` | 5, 6, 7, 15, 18 | S2 | S | Med | Click-only draw at 1× and 64×; undo across a deleted layer | [ ] |
 | S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom | [ ] |
 | S5 | Unify dirty + commit | One dirty channel; `commit()` marks the model dirty so `force: true` is unnecessary; one render point | 9, 10, 11 | S4 | S | Med | Click without moving paints; undo renders; iteration counts small | [ ] |

@@ -1,4 +1,3 @@
-import {Key} from "../const.js";
 import {isInsideCanvas} from "../utils.js";
 
 export class Viewport extends EventTarget {
@@ -83,23 +82,6 @@ export class Viewport extends EventTarget {
 
             this.applyTransform();
         }
-    }
-
-    onKeyDown(e) {
-        if (e.keyCode === Key.ARROW_UP) {
-            this.panY += 10;
-        }
-        if (e.keyCode === Key.ARROW_DOWN) {
-            this.panY -= 10;
-        }
-        if (e.keyCode === Key.ARROW_LEFT) {
-            this.panX += 10;
-        }
-        if (e.keyCode === Key.ARROW_RIGHT) {
-            this.panX -= 10;
-        }
-
-        this.applyTransform();
     }
 
     getInitialZoom() {

@@ -7,10 +7,6 @@
 </head>
 <body>
 
-<div class="context-top-right">
-    <canvas id="preview-canvas"></canvas>
-</div>
-
 <div class="context-top-left">
     <label class="tool-label">Size
         <input id="tool-size" type="range" min="1" max="16" value="1" style="width: 80px;">
@@ -24,7 +20,7 @@
 </div>
 
 <div class="context-bottom-left">
-    <button class="button-primary" id="clear-button">Clear</button>
+    <button class="button-primary disabled" id="clear-button">Clear</button>
 </div>
 
 <div class="context-bottom-right">
@@ -56,9 +52,7 @@
 </div>
 
 <div class="left-bar">
-    <aside id="document-settings" class="panel panel-document-settings hidden" aria-label="Document settings">
-    </aside>
-</div>
+    </div>
 
 <div class="right-bar hidden">
     <div id="layers-list" class="panel-layers-list"></div>
@@ -86,8 +80,7 @@
         <canvas id="foreground-canvas" class="workspace-canvas" aria-label="Main artwork layer"></canvas>
     </div>
 
-    <div id="tile-grid" class="tile-grid hidden"></div>
-    <div id="pixel-grid" class="pixel-grid hidden"></div>
+        <div id="pixel-grid" class="pixel-grid hidden"></div>
     <div id="checkerboard-background" class="checkerboard-background hidden"></div>
 
     <form id="download-form" class="modal-default hidden" aria-label="Download image">

@@ -1,4 +1,5 @@
 import {Layer} from "./layer.js";
+import {Debug} from "../debug.js";
 
 export class Workspace {
     constructor() {
@@ -24,7 +25,7 @@ export class Workspace {
         });
 
         this.activeLayerIdx = this.layers.length - 1;
-        console.log('workspace initialized');
+        Debug.log('workspace initialized');
     }
 
     addLayer(canvasElement) {
@@ -126,7 +127,7 @@ export class Workspace {
         });
 
         this.actionIndex++;
-        console.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex);
+        Debug.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex);
     }
 
     //TODO: Determine if need own handler for undo/redo
@@ -135,7 +136,7 @@ export class Workspace {
 
         const action = this.actionStack[this.actionIndex];
 
-        console.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex, 'action', action);
+        Debug.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex, 'action', action);
 
         // TODO: Refactor
         if (action.type === 'commit') {

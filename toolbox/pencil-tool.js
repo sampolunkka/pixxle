@@ -1,6 +1,6 @@
 import {Shape} from "../const.js";
 import {Tool} from "./tool.js";
-import {shapePixels, sixBitHexTo0xColor} from "../utils.js";
+import {shapePixels} from "../utils.js";
 
 export class PencilTool extends Tool {
     constructor() {
@@ -9,14 +9,6 @@ export class PencilTool extends Tool {
         this.size = 1;
 
         this.drawing = false;
-    }
-
-    getShape() {
-        return this.shape;
-    }
-
-    setShape(shape) {
-        this.shape = shape;
     }
 
     onPointerDown(workspace, x, y, colorPalette) {

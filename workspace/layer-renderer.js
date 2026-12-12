@@ -1,6 +1,7 @@
 // workspace/layer-renderer.js
 import {intToSixBitHex} from '../utils.js';
 import {ERASED_SENTINEL, TRANSPARENT_SENTINEL} from '../const.js';
+import {Debug} from '../debug.js';
 
 export class LayerRenderer {
     constructor(layer, canvasElement) {
@@ -53,7 +54,7 @@ export class LayerRenderer {
             iterations += 1;
         }
 
-        console.log('render ran for', iterations, 'iterations');
+        Debug.log('render ran for', iterations, 'iterations');
 
 
         this.layer.model.clearDirty();
