@@ -141,6 +141,10 @@ export class Workspace {
         // TODO: Refactor
         if (action.type === 'commit') {
             const layer = this.layers.find(l => l.id === action.layerId);
+            if (!layer) { // entry belongs to a layer that has been removed
+                this.actionIndex--;
+                return;
+            }
             layer.clearStaged();
             layer.stage(action.delta.before);
             layer.commit();
@@ -160,6 +164,7 @@ export class Workspace {
         // TODO: Refactor
         if (action.type === 'commit') {
             const layer = this.layers.find(l => l.id === action.layerId);
+            if (!layer) return; // entry belongs to a layer that has been removed
             layer.clearStaged();
             layer.stage(action.delta.after);
             layer.commit();
