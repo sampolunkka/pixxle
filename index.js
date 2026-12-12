@@ -144,25 +144,26 @@ saveButton.addEventListener('click', (e) => {
 downloadForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const filename = filenameInput.value || 'untitled.png';
-    if (!workspace) return;
     const compositeCanvas = new OffscreenCanvas(workspace.width, workspace.height);
+    const ctx = compositeCanvas.getContext('2d');
     const layers = workspace.layers;
 
     for (let i = 0; i < layers.length; i++) {
-        const layerCanvas = layers[i].canvas;
-        compositeCanvas.getContext('2d').drawImage(layerCanvas, 0, 0);
+        ctx.drawImage(layers[i].canvas, 0, 0);
     }
 
     compositeCanvas.convertToBlob()
         .then(blob => {
-                let imageData = URL.createObjectURL(blob);
-                let a = document.createElement('a');
-                a.href = imageData;
-                a.download = filename;
-                document.body.appendChild(a);
-                a.click();
-            }
-        ).catch(console.error)
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = objectUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(objectUrl);
+        })
+        .catch(console.error)
         .finally(() => {
             //TODO: Helper method for toggling disableinput on controller and showing/hiding grid
             inputController.disableInput = false;
