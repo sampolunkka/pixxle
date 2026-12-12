@@ -28,7 +28,9 @@ export class Layer {
         this.canvas.width = width;
         this.canvas.height = height;
         this.renderer = new LayerRenderer(this, this.canvas);
-        console.log(`Layer created with canvasElement: ${canvasElement}, width: ${width}, height: ${height}, fillColor: ${fillColor}, locked: ${locked}, zIndex: ${zIndex}`);
+        //UUID
+        this.id = crypto.randomUUID();
+        console.log(`Layer created with id: ${this.id} canvasElement: ${canvasElement}, width: ${width}, height: ${height}, fillColor: ${fillColor}, locked: ${locked}, zIndex: ${zIndex}`);
     }
 
     commit() {

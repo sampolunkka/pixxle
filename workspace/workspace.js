@@ -46,6 +46,28 @@ export class Workspace {
             return;
         }
 
+        /* Handle action stack when removing a layer */
+        const layerId = this.layers[idx].id;
+
+        // Count removed actions in the applied history
+        const removedBeforePointer = this.actionStack
+            .slice(0, this.actionIndex + 1)
+            .filter(action => action.layerId === layerId).length;
+
+        // Remove actions belonging to this layer
+        this.actionStack = this.actionStack.filter(
+            action => action.layerId !== layerId
+        );
+
+        // Adjust pointer
+        this.actionIndex -= removedBeforePointer;
+
+        // Maintain invariant: -1 <= actionIndex < actionStack.length
+        if (this.actionStack.length === 0) {
+            this.actionIndex = -1;
+        }
+
+        // # Remove layer from workspace
         this.layers[idx].canvas.remove();
         this.layers.splice(idx, 1);
 
@@ -87,7 +109,7 @@ export class Workspace {
         if (!activeLayer) return;
 
         const delta = activeLayer.commit();
-        if (delta.length === 0) return;
+        if (delta.after.length === 0) return;
 
         // Discard redo history
         this.actionStack.length = this.actionIndex + 1;
@@ -99,7 +121,7 @@ export class Workspace {
 
         this.actionStack.push({
             type: 'commit',
-            layerId: this.activeLayerIdx,
+            layerId: activeLayer.id,
             delta
         });
 
@@ -117,7 +139,7 @@ export class Workspace {
 
         // TODO: Refactor
         if (action.type === 'commit') {
-            const layer = this.layers[action.layerId];
+            const layer = this.layers.find(l => l.id === action.layerId);
             layer.clearStaged();
             layer.stage(action.delta.before);
             layer.commit();
@@ -136,7 +158,7 @@ export class Workspace {
 
         // TODO: Refactor
         if (action.type === 'commit') {
-            const layer = this.layers[action.layerId];
+            const layer = this.layers.find(l => l.id === action.layerId);
             layer.clearStaged();
             layer.stage(action.delta.after);
             layer.commit();
