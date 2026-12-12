@@ -100,7 +100,7 @@ export class Layer {
         this.renderer.renderInitial(this.bgColor);
     }
 
-    render({force = false}) {
+    render({force = false} = {}) {
         this.renderer.render({force: force});
     }
 
