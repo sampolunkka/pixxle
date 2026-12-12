@@ -1,5 +1,6 @@
 import {Workspace} from './workspace/workspace.js';
 import {LayersPanel} from './workspace/layers-panel.js';
+import {DownloadPanel} from './download-panel.js';
 import {contextMenu} from "./context-menu/custom-context-menu.js";
 import {PencilTool} from "./toolbox/pencil-tool.js";
 import ToolManager from "./toolbox/tool-manager.js";
@@ -64,51 +65,8 @@ const addLayerButton = document.getElementById('add-layer-button');
 const layersPanel = new LayersPanel({ workspace, layersList, addLayerButton, canvasStack, contextMenu, workspaceElement });
 
 // Save / Download
-
-saveButton.addEventListener('click', (e) => {
-    //TODO: Helper method for toggling disableinput on controller and showing/hiding grid
-    inputController.disableInput = true;
-    pixelGrid.classList.add('hidden');
-    downloadForm.classList.remove('hidden');
-})
-
-downloadForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const filename = filenameInput.value || 'untitled.png';
-    const compositeCanvas = new OffscreenCanvas(workspace.width, workspace.height);
-    const ctx = compositeCanvas.getContext('2d');
-    const layers = workspace.layers;
-
-    for (let i = 0; i < layers.length; i++) {
-        ctx.drawImage(layers[i].canvas, 0, 0);
-    }
-
-    compositeCanvas.convertToBlob()
-        .then(blob => {
-            const objectUrl = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = objectUrl;
-            link.download = filename;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(objectUrl);
-        })
-        .catch(console.error)
-        .finally(() => {
-            //TODO: Helper method for toggling disableinput on controller and showing/hiding grid
-            inputController.disableInput = false;
-            pixelGrid.classList.remove('hidden');
-            downloadForm.classList.add('hidden');
-        });
-})
-
-cancelDownloadButton.addEventListener('click', () => {
-    filenameInput.value = '';
-    inputController.disableInput = false;
-    pixelGrid.classList.remove('hidden');
-    downloadForm.classList.add('hidden');
-})
+const downloadPanel = new DownloadPanel({ inputController, pixelGrid, workspace, saveButton, downloadForm, cancelDownloadButton, filenameInput });
+downloadPanel.init();
 
 setupForm.addEventListener('submit', (e) => {
     e.preventDefault();
