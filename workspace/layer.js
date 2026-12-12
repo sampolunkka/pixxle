@@ -93,6 +93,10 @@ export class Layer {
         this.stagedIdx.clear();
     }
 
+    getPixel(x, y) {
+        return this.model.getPixel(x, y);
+    }
+
     renderInitial() {
         this.renderer.renderInitial(this.bgColor);
     }

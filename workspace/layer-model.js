@@ -38,6 +38,7 @@ export class LayerModel {
     }
 
     getPixel(x, y) {
+        if (x < 0 || y < 0 || x >= this.width || y >= this.height) return null;
         return this.pixels[y * this.width + x];
     }
 
