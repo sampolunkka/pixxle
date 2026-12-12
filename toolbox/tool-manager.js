@@ -6,7 +6,7 @@ export default class ToolManager {
         this.colorPalette = colorPalette;
 
         this.tools = null;
-        this.lastPosition = null;
+        this.lastCell = null;
     }
 
     init(toolsMap) {
@@ -42,16 +42,21 @@ export default class ToolManager {
 
     onPointerDown(e, coords) {
         this.getActiveTool().onPointerDown(this.workspace, coords.x, coords.y, this.colorPalette);
+        this.lastCell = coords;
+        this.workspace.update();
     }
 
     onPointerMove(e, coords) {
-        if (this.lastPosition?.x === coords.x && this.lastPosition?.y === coords.y) return;
+        if (this.lastCell?.x === coords.x && this.lastCell?.y === coords.y) return;
         this.getActiveTool().onPointerMove(this.workspace, coords.x, coords.y, this.colorPalette);
-        this.lastPosition = coords;
+        this.lastCell = coords;
+        this.workspace.update();
     }
 
     onPointerUp(e, coords) {
         this.getActiveTool().onPointerUp(this.workspace, coords.x, coords.y, this.colorPalette);
+        this.lastCell = null;
+        this.workspace.update();
     }
 
     setActiveToolSize(size) {

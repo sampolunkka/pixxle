@@ -26,7 +26,6 @@ export class PencilTool extends Tool {
         } else {
             workspace.stage(shapePixels(x, y, color, this.shape, this.size), true);
         }
-        workspace.update();
     }
 
     onPointerUp(workspace, x, y, colorPalette) {

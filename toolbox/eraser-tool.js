@@ -21,7 +21,6 @@ export class EraserTool extends Tool {
         } else {
             workspace.stage(shapePixels(x, y, ERASED_SENTINEL, this.shape, this.size), true);
         }
-        workspace.update();
     }
 
     onPointerUp(workspace, x, y, colorPalette) {
