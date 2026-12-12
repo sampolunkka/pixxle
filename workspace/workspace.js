@@ -18,9 +18,8 @@ export class Workspace {
         this.width = width;
         this.height = height;
 
-        canvasElements.forEach((canvasElement, index) => {
+        canvasElements.forEach((canvasElement) => {
             const layer = this.addLayer(canvasElement);
-            layer.setZIndex(index + 1);
             layer.renderInitial();
         });
 
@@ -35,6 +34,7 @@ export class Workspace {
             canvasElement
         );
         this.layers.push(newLayer);
+        this.updateZIndices();
         return newLayer;
     }
 
@@ -80,6 +80,8 @@ export class Workspace {
         } else {
             this.activeLayerIdx = Math.min(this.layers.length - 1, this.activeLayerIdx);
         }
+
+        this.updateZIndices();
     }
 
     setActiveLayer(idx) {
@@ -148,7 +150,7 @@ export class Workspace {
             layer.clearStaged();
             layer.stage(action.delta.before);
             layer.commit();
-            layer.render({force: true}); // TODO: Fix dirtying and/or overlay and remove force
+            layer.render();
         }
 
         this.actionIndex--;
@@ -168,14 +170,19 @@ export class Workspace {
             layer.clearStaged();
             layer.stage(action.delta.after);
             layer.commit();
-            layer.render({force: true}); // TODO: Fix dirtying and/or overlay and remove force
+            layer.render();
         }
     }
 
     update() {
+        this.layers.forEach(layer => {
+            layer.render();
+        });
+    }
+
+    updateZIndices() {
         this.layers.forEach((layer, index) => {
             layer.setZIndex(index + 1);
-            layer.render({force: false});
         });
     }
 }
