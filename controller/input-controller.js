@@ -1,10 +1,7 @@
-import {clientPosToGridCoords} from "../geometry.js";
 import {MouseButton} from "../const.js";
 
-export class InputController extends EventTarget {
+export class InputController {
     constructor(toolManager, viewport, workspace) {
-        super();
-
         this.toolManager = toolManager;
         this.viewport = viewport;
         this.workspace = workspace;
@@ -26,7 +23,7 @@ export class InputController extends EventTarget {
     onPointerDown(e) {
         if (this.disableInput) return;
         switch (e.button) {
-            case MouseButton.LEFT : this.toolManager.onPointerDown(e, this.#getGridCoords(e)); break;
+            case MouseButton.LEFT : this.toolManager.onPointerDown(e, this.viewport.gridCoords(e.clientX, e.clientY)); break;
             case MouseButton.RIGHT : this.viewport.onPointerDown(e); break;
         }
     }
@@ -34,13 +31,13 @@ export class InputController extends EventTarget {
     onPointerMove(e) {
         if (this.disableInput) return;
         this.viewport.onPointerMove(e);
-        this.toolManager.onPointerMove(e, this.#getGridCoords(e));
+        this.toolManager.onPointerMove(e, this.viewport.gridCoords(e.clientX, e.clientY));
     }
 
     onPointerUp(e) {
         if (this.disableInput) return;
         switch (e.button) {
-            case MouseButton.LEFT : this.toolManager.onPointerUp(e, this.#getGridCoords(e)); break;
+            case MouseButton.LEFT : this.toolManager.onPointerUp(e, this.viewport.gridCoords(e.clientX, e.clientY)); break;
             case MouseButton.RIGHT : this.viewport.onPointerUp(e); break;
         }
     }
@@ -60,13 +57,5 @@ export class InputController extends EventTarget {
         } else if (e.key.toLowerCase() === 'y') {
             this.workspace.redo();
         }
-    }
-
-    #getGridCoords(e) {
-        return clientPosToGridCoords(
-            this.viewport.getDrawingAreaClientBoundingRect(),
-            e.clientX,
-            e.clientY,
-            this.viewport.getZoom());
     }
 }

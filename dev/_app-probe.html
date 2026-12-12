@@ -300,5 +300,119 @@ async function run() {
     pointer('pointerup', midX, midY, 0);
     check('S10: drawing works again after Cancel', painted() < fgPainted, `${fgPainted}->${painted()}`);
     check('S10: Cancel wrote no file', downloads.length === beforeCancel, downloads.length);
+
+    // S12 (A11 + A5): zoom, pan and drawing through the real wheel and pointer
+    // events. Deliberately last: zooming changes the geometry every earlier row
+    // measures with. Assertions read rendered geometry, because the browser
+    // re-serializes whatever CSS the app wrote.
+    const stackEl = doc.querySelector('.canvas-stack');
+    const gridEl = $('pixel-grid');
+    const boardEl = $('checkerboard-background');
+    const canvasEl = $('foreground-canvas');
+    const wheel = (deltaY) => w.dispatchEvent(new w.WheelEvent('wheel', { deltaY, bubbles: true }));
+    const zoomNow = () => parseFloat(boardEl.style.getPropertyValue('--pixel-size'));
+    const scaleOf = (el) => { const m = el.style.transform.match(/scale\(([-\d.e+]+)\)/); return m ? parseFloat(m[1]) : NaN; };
+    const near = (a, b, t = 0.75) => Math.abs(a - b) < t;
+    const sameRect = (a, b, t = 0.75) => near(a.left, b.left, t) && near(a.top, b.top, t) && near(a.width, b.width, t) && near(a.height, b.height, t);
+    const paintedCells = () => {
+        const d = canvasEl.getContext('2d').getImageData(0, 0, canvasEl.width, canvasEl.height).data;
+        const out = new Set();
+        for (let y = 0; y < canvasEl.height; y++) for (let x = 0; x < canvasEl.width; x++) {
+            if (d[(y * canvasEl.width + x) * 4 + 3] !== 0) out.add(`${x},${y}`);
+        }
+        return out;
+    };
+    const gained = (a, b) => [...b].filter(k => !a.has(k)).sort().join(' ') || 'nothing';
+
+    check('A11: initial zoom fits the window and shows the grid',
+        zoomNow() >= 1 && zoomNow() <= 64 && gridEl.style.display === '',
+        `${zoomNow()}/${gridEl.style.display}`);
+
+    wheel(-1000); wheel(-1000); wheel(-1000);
+    check('A11: wheel zoom stops at the documented maximum',
+        zoomNow() === 64 && near(scaleOf(stackEl), 64) && boardEl.style.width === '2048px',
+        `${zoomNow()}/${scaleOf(stackEl)}/${boardEl.style.width}`);
+    wheel(100000); wheel(100000); wheel(100000);
+    check('A11: wheel zoom stops at the minimum',
+        zoomNow() === 1 && near(scaleOf(stackEl), 1) && boardEl.style.width === '32px',
+        `${zoomNow()}/${scaleOf(stackEl)}/${boardEl.style.width}`);
+    wheel(-600);
+    check('A11: the pixel grid hides below its 8px threshold',
+        zoomNow() > 1 && zoomNow() < 8 && gridEl.style.display === 'none',
+        `${zoomNow()}/${gridEl.style.display}`);
+    wheel(-800);
+    const zMid = zoomNow();
+    check('A11: above the threshold the overlays are sized from the same zoom',
+        zMid >= 8 && gridEl.style.display === '' &&
+        near(parseFloat(gridEl.style.width), 32 * zMid) &&
+        near(parseFloat(boardEl.style.width), 32 * zMid) && near(scaleOf(stackEl), zMid),
+        `${zMid}/${gridEl.style.width}/${boardEl.style.width}/${scaleOf(stackEl)}`);
+    const cRect = canvasEl.getBoundingClientRect();
+    const gRect = gridEl.getBoundingClientRect();
+    const bRect = boardEl.getBoundingClientRect();
+    // The pixel grid draws a 0.5px border outside its cell area, so its box is a
+    // hairline larger than the canvas; the checkerboard has no border at all.
+    check('A11: canvas and checkerboard are one rectangle at odd zoom',
+        sameRect(cRect, bRect, 0.2),
+        `canvas=${cRect.width}x${cRect.height}@${cRect.left},${cRect.top} board=${bRect.width}x${bRect.height}@${bRect.left},${bRect.top}`);
+    check('A11: the pixel grid lines sit on the canvas, its hairline border aside',
+        sameRect(cRect, gRect, 1.25) && gRect.width - cRect.width < 1.5,
+        `canvas=${cRect.width} grid=${gRect.width} delta=${gRect.width - cRect.width}`);
+
+    // A5: a stroke dragged past the right edge must not reappear on the next row.
+    doc.querySelector('[data-tool=pencil]').click();
+    $('tool-size').value = '1';
+    $('tool-size').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('tool-shape').value = 'square';
+    $('tool-shape').dispatchEvent(new w.Event('change', { bubbles: true }));
+    let rNow = boardEl.getBoundingClientRect();
+    const cellSize = rNow.width / 32;
+    const cellAt = (gx, gy) => [rNow.left + (gx + 0.5) * cellSize, rNow.top + (gy + 0.5) * cellSize];
+    let before = paintedCells();
+    let [sx, sy] = cellAt(30, 5);
+    pointer('pointerdown', sx, sy, 0);
+    pointer('pointermove', rNow.right + 40, sy, 0);
+    pointer('pointerup', rNow.right + 40, sy, 0);
+    let after = paintedCells();
+    const dragged = [...after].filter(k => !before.has(k));
+    check('A5: dragged off the edge, the stroke stays on its own row',
+        dragged.length > 0 && dragged.every(k => k.split(',')[1] === '5' && Number(k.split(',')[0]) >= 30),
+        dragged.sort().join(' '));
+
+    // Drawing while zoomed has to land on the cell the pointer is over.
+    const [cxD, cyD] = cellAt(16, 16);
+    before = after;
+    pointer('pointerdown', cxD, cyD, 0);
+    pointer('pointerup', cxD, cyD, 0);
+    after = paintedCells();
+    check('A11: a click at odd zoom paints the cell under the pointer',
+        gained(before, after) === '16,16', gained(before, after));
+
+    // Panning: shift-drag first, then a right-button drag that stops on release.
+    const pan0 = boardEl.getBoundingClientRect();
+    const stackT0 = stackEl.style.transform;
+    w.dispatchEvent(new w.PointerEvent('pointermove', { clientX: cxD, clientY: cyD, movementX: 20, movementY: -6, shiftKey: true, bubbles: true }));
+    const pan1 = boardEl.getBoundingClientRect();
+    check('A11: shift-drag pans the drawing area by exactly the pointer movement',
+        near(pan1.left, pan0.left + 20) && near(pan1.top, pan0.top - 6),
+        `${pan0.left},${pan0.top} -> ${pan1.left},${pan1.top}`);
+    check('A11: the canvas stack transform changed and the overlays follow it',
+        stackEl.style.transform !== stackT0 &&
+        sameRect(boardEl.getBoundingClientRect(), canvasEl.getBoundingClientRect(), 0.5) &&
+        sameRect(boardEl.getBoundingClientRect(), gridEl.getBoundingClientRect(), 1.25),
+        `${stackT0} -> ${stackEl.style.transform}`);
+    const rb = boardEl.getBoundingClientRect();
+    pointer('pointerdown', rb.left + 8 * cellSize, rb.top + 8 * cellSize, 2);
+    w.dispatchEvent(new w.PointerEvent('pointermove', { clientX: rb.left, clientY: rb.top, movementX: 9, movementY: 9, bubbles: true }));
+    const pan2 = boardEl.getBoundingClientRect();
+    pointer('pointerup', rb.left + 9, rb.top + 9, 2);
+    check('A11: a right-button drag pans too',
+        near(pan2.left, pan1.left + 9) && near(pan2.top, pan1.top + 9),
+        `${pan1.left},${pan1.top} -> ${pan2.left},${pan2.top}`);
+    w.dispatchEvent(new w.PointerEvent('pointermove', { clientX: rb.left, clientY: rb.top, movementX: 11, movementY: 11, bubbles: true }));
+    const pan3 = boardEl.getBoundingClientRect();
+    check('A11: panning stops once the right button is released',
+        near(pan3.left, pan2.left) && near(pan3.top, pan2.top),
+        `${pan2.left},${pan2.top} -> ${pan3.left},${pan3.top}`);
 }
 </script>

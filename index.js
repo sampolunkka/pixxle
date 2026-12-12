@@ -53,7 +53,9 @@ const colors = [
     "#c8d6e5", // light gray-blue
 ];
 
-const viewport = new Viewport({canvasStack, pixelGrid, checkerboard}, 64);
+// 64 is the documented zoom ceiling, passed explicitly: the old module-level
+// `maxZoom = 500` used to be ignored because it never reached the Viewport.
+const viewport = new Viewport({canvasStack, pixelGrid, checkerboard}, {maxZoom: 64});
 const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
 const toolManager = new ToolManager(workspace, colorPalette);

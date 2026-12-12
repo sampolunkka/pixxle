@@ -4,6 +4,7 @@
 <p>Open the console: one PASS/FAIL line per check. Nothing here is imported by <code>index.html</code>.</p>
 <script type=module>
 import {History} from '../workspace/history.js';
+import {Camera} from '../controller/camera.js';
 import {shapePixels, squarePixels, circlePixels} from '../shapes.js';
 import {interpolatePositions, clientPosToGridCoords, isInsideCanvas} from '../geometry.js';
 import {sixBitHexTo0xColor, intToSixBitHex, makeRandomHex} from '../color.js';
@@ -151,4 +152,72 @@ const sameCell = Array.from(interpolatePositions(4, 4, 4, 4));
 check('geom: interpolation on one cell yields just that cell',
     sameCell.length === 1 && sameCell[0].x === 4 && sameCell[0].y === 4,
     JSON.stringify(sameCell));
+
+// Camera: zoom is clamped at both ends and says whether the view changed
+const cam = new Camera({width: 32, height: 32, maxZoom: 64});
+check('camera: setZoom past the maximum clamps to it',
+    cam.setZoom(1000) === true && cam.zoom === 64, cam.zoom);
+check('camera: the same call again changes nothing',
+    cam.setZoom(1000) === false && cam.zoom === 64, cam.zoom);
+check('camera: setZoom below the minimum clamps to minZoom',
+    cam.setZoom(0.2) === true && cam.zoom === 1, cam.zoom);
+check('camera: zoomBy out at the minimum reports no change',
+    cam.zoomBy(100000) === false && cam.zoom === 1, cam.zoom);
+check('camera: zoomBy in from the minimum moves the zoom',
+    cam.zoomBy(-1000) === true && cam.zoom > 1 && cam.zoom <= 64, cam.zoom);
+check('camera: zoomBy in cannot overshoot the maximum',
+    cam.zoomBy(-1000000) === true && cam.zoom === 64, cam.zoom);
+
+// Camera: fit() keeps the initial zoom an integer inside the limits
+const fitted = new Camera();
+check('camera: fit yields an integer zoom within [minZoom, maxZoom]',
+    fitted.fit(32, 32, 800, 600) === 15 && Number.isInteger(fitted.zoom) && fitted.zoom >= 1 && fitted.zoom <= 64,
+    fitted.zoom);
+check('camera: fit honours initialFactor',
+    fitted.zoom === Math.floor(Math.min(800 / 32, 600 / 32) * Camera.INITIAL_ZOOM_FACTOR), fitted.zoom);
+const huge = new Camera();
+check('camera: a canvas bigger than the window still gets minZoom',
+    huge.fit(1280, 1280, 800, 600) === 1 && huge.zoom === 1, huge.zoom);
+check('camera: fit records the document size for the overlays',
+    huge.width === 1280 && huge.height === 1280 && huge.sizePx().width === '1280px',
+    `${huge.width}x${huge.height}/${huge.sizePx().width}`);
+
+// Camera: one cell under a pointer, at odd zooms, for every corner of the rect
+let cornersOk = true;
+const cornerDetail = [];
+for (const z of [3, 7, 13]) {
+    const c = new Camera({width: 32, height: 32});
+    c.setZoom(z);
+    const r = {left: 100, top: 50, right: 100 + 32 * z, bottom: 50 + 32 * z};
+    for (const [cx, cy, ex, ey] of [
+        [r.left + 0.5, r.top + 0.5, 0, 0],
+        [r.left + 10 * z + 0.5, r.top + 7 * z + 0.5, 10, 7],
+        [r.right - 0.5, r.bottom - 0.5, 31, 31],
+        [r.left - 0.5, r.top - 0.5, -1, -1],
+    ]) {
+        const cell = c.gridCoords(cx, cy, r);
+        if (cell.x !== ex || cell.y !== ey) {
+            cornersOk = false;
+            cornerDetail.push(`z${z} ${cx},${cy} -> ${cell.x},${cell.y}`);
+        }
+    }
+}
+check('camera: gridCoords maps every corner cell at zoom 3, 7, 13', cornersOk, cornerDetail.join(' '));
+
+// Camera: the two transform strings are built from the same pan and zoom
+const tcam = new Camera({width: 32, height: 32});
+tcam.setZoom(7);
+tcam.panBy(12, -8);
+const panNums = (s) => (s.match(/-?\d+(?:\.\d+)?px/g) || []).join(',');
+check('camera: canvas and overlay transforms embed the identical pan',
+    panNums(tcam.canvasStackTransform()) === panNums(tcam.overlayTransform()) && panNums(tcam.canvasStackTransform()) === '12px,-8px',
+    `${tcam.canvasStackTransform()} || ${tcam.overlayTransform()}`);
+check('camera: the canvas transform embeds the zoom too',
+    tcam.canvasStackTransform().includes('scale(7)') && tcam.sizePx().width === '224px' && tcam.sizePx().height === '224px',
+    `${tcam.canvasStackTransform()}/${tcam.sizePx().width}`);
+check('camera: panBy accumulates and ignores a zero pan',
+    tcam.panBy(0, 0) === false && tcam.panBy(-2, 3) === true && tcam.panX === 10 && tcam.panY === -5,
+    `${tcam.panX},${tcam.panY}`);
+check('camera: the documented ceiling is the default limit',
+    Camera.DEFAULT_MAX_ZOOM === 64 && Camera.MIN_ZOOM === 1, `${Camera.DEFAULT_MAX_ZOOM}/${Camera.MIN_ZOOM}`);
 </script>
