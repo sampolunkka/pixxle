@@ -58,7 +58,7 @@ const inputController = new InputController(toolManager, viewport, workspace);
 
 toolSize.addEventListener('input', () => {
     if (!toolManager) return;
-    toolManager.setActiveToolSize(toolSize.value);
+    toolManager.setActiveToolSize(Number(toolSize.value));
 });
 
 toolShape.addEventListener('change', () => {
@@ -207,8 +207,8 @@ layersList.addEventListener('contextmenu', (e) => {
 setupForm.addEventListener('submit', (e) => {
     e.preventDefault();
 
-    const width = document.getElementById('width').value;
-    const height = document.getElementById('height').value;
+    const width = Number(document.getElementById('width').value);
+    const height = Number(document.getElementById('height').value);
 
     workspace.init(width, height, [foregroundCanvas]);
     viewport.init(width, height);
