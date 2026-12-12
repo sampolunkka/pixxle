@@ -3,11 +3,11 @@
 Native HTML + JS pixel-art editor. This document is written as an executable script for an AI agent:
 code smells found in the current tree, the refactoring order, and step-by-step instructions (S1–S14).
 
-File:line references are current as of branch `qwen-refactor`. Every claim below was cross-checked with
-regex searches over the repository; no runtime profiling was performed.
+Every `file:line` reference below is **pinned to commit `a49115d` on branch `qwen-refactor`**. Treat them as hints, not coordinates: contract rule 9 says to re-anchor on symbols before editing and to refresh any reference your own step invalidates. Every claim was cross-checked with regex searches over the repository; no runtime profiling was performed.
 
 **Contents**
 
+0. Resume state — current progress, pinned commit, how any new session finds the next step
 1. Scope and hard constraints — rules, validation loop, rollback rule
 2. Architecture map (current)
 3. Code smells found — 42 rows with file:line and severity
@@ -19,6 +19,30 @@ regex searches over the repository; no runtime profiling was performed.
 9. Where to stop
 
 
+## 0. Resume state
+
+This file is the refactor's only durable memory. Update it in **every** step commit: tick the `Status` cell in section 4 (`[ ]` → `[x]`) and rewrite the *Steps completed* / *Evidence* rows below. A new session must be able to continue from this section alone.
+
+| Field | Value |
+|---|---|
+| Branch | `qwen-refactor` |
+| Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
+| Steps completed | none — **S1 is next** |
+| Evidence | no `.gitignore` at the repo root; `preview-window.js` still present; `index.js` still 233 lines |
+
+**Find the next step before opening any source file:**
+
+```bash
+git --no-pager log --oneline | grep -E ' S[0-9]+:'   # step ids already committed
+git --no-pager status --short                          # uncommitted work, if any
+```
+
+Then read, in this order: this section → section 1 (constraints) → the section 4 row of the next step → section 5 (contract) → that step's block in section 6 → the checklist rows section 7 says that step must re-run → only the files the step names. Skip section 3 (the smell table) unless a smell id needs its full description; the ids you need for the commit message are already in the section 4 row.
+
+**Sanity check on resume:** the completed steps must form a prefix of the dependency order in section 5. If `git log` shows S7 but not S5, the branch diverged from the plan — reconcile (or revert to the last good step and re-run) before touching anything.
+
+---
+
 ## 1. Scope and hard constraints
 
 | Rule | Detail |
@@ -28,7 +52,7 @@ regex searches over the repository; no runtime profiling was performed.
 | `package.json` | Must stay byte-identical (its `test` script stays unused; it is not part of the app). |
 | No tooling | No ESLint, Prettier, editorconfig, bundler, CI, test framework. |
 | Verification | Manual, in a browser, using the Acceptance Checklist in section 7. |
-| Optional net | A dependency-free `dev/self-check.html` (pure HTML + JS that imports the real modules and prints pass/fail) may be added; no step requires it. |
+| Self-check page | **Required**, not optional: `dev/self-check.html` — plain HTML + JS that imports the real modules and prints PASS/FAIL lines for the pure logic (no runner, no dependencies, not imported by `index.html`). Extended at S6, S7, S11 and S12; it is the only mechanical check available to a fresh session, so extend it in the same commit as the step that creates the pure module. |
 | Style | Match existing conventions (2-space indent, camelCase, kebab-case file names, `export class`). Do not retro-reformat untouched lines. |
 
 ### Validation loop (run it after every step)
@@ -109,22 +133,22 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 
 ## 4. Refactoring plan, ordered
 
-| Step | Category | What to do | Solves | Depends on | Effort | Risk | Validation |
-|---|---|---|---|---|---|---|---|
-| S1 | Housekeeping | Add `.gitignore` for `.idea/`, `.DS_Store` | Repo noise | — | XS | None | `git status` clean |
-| S2 | Delete dead code, fix lies | Remove `preview-window.js` and its CSS; remove orphan HTML nodes; fix unused imports and misleading comments; gate the 10 logs behind one opt-in flag; add the missing locked-layer rule | 2, 3, 4, 21, 22, 23, 24, 34, 38 | — | S | Low | Full smoke pass |
-| S3 | Fix latent bugs | Explicit bounds check, bounds-safe `getPixel`, null-guard undo/redo, numeric coercion of inputs, export hygiene, `Layer.getPixel` | 5, 6, 7, 15, 18 | S2 | S | Med | Click-only draw at 1× and 64×; undo across a deleted layer |
-| S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom |
-| S5 | Unify dirty + commit | One dirty channel; `commit()` marks the model dirty so `force: true` is unnecessary; one render point | 9, 10, 11 | S4 | S | Med | Click without moving paints; undo renders; iteration counts small |
-| S6 | Extract history | `workspace/history.js` with `record` / `undoEntry` / `redoEntry` / `dropEntriesFor` | 13, 14, 15, 26 | S5 | M | Med-High | undo → undo → redo → redo; delete a mid-history layer then undo |
-| S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory |
-| S8 | Tool panel module | `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs | 1, 16, 17 | S7 | M | Med | Switch tools by button; disabled buttons inert |
-| S9 | Layers panel module | `workspace/layers-panel.js` owns the layer list and context-menu wiring | 1, 27, 28, 34 | S6, S8 | L | High | Add / select / delete / locked / last-layer behaviours |
-| S10 | Download flow module | Extract save / export / modal toggling | 1, 19, 34 | S9 | S | Low | Save, cancel, save-then-cancel |
-| S11 | Split grab-bag modules | `utils.js` → `geometry.js`, `shapes.js`, `color.js`; document sentinels; `ContextMenu` class instead of singleton | 1, 20, 35, 40 | S4, S9 | S | Med-Low | Draw + save + undo still work |
-| S12 | Split camera from viewport | Pure numbers class + DOM adapter; one transform string; one coordinate mapper; frozen consts | 36, 37 | S11 | M | Med | Grid aligns with pixels at odd zoom |
-| S13 | Palette refactor | Selection state in JS, one shared select routine, explicit insertion policy, drop layout thrash | 31, 32, 33, 41 | S2 | M | Med | LMB pick, RMB pick, add swatch |
-| S14 | Consolidate CSS + docs | Merge duplicated rules, delete dead rules, add missing state rules; rewrite `ROADMAP.md`, `CHANGELOG.md`, add `ARCHITECTURE.md` | 34, 37, 39 | S2-S13 | S | Low | Visual spot-checks |
+| Step | Category | What to do | Solves | Depends on | Effort | Risk | Validation | Status |
+|---|---|---|---|---|---|---|---|---|
+| S1 | Housekeeping | Add `.gitignore` for `.idea/`, `.DS_Store` | Repo noise | — | XS | None | `git status` clean | [ ] |
+| S2 | Delete dead code, fix lies | Remove `preview-window.js` and its CSS; remove orphan HTML nodes; fix unused imports and misleading comments; gate the 10 logs behind one opt-in flag; add the missing locked-layer rule | 2, 3, 4, 21, 22, 23, 24, 34, 38 | — | S | Low | Full smoke pass | [ ] |
+| S3 | Fix latent bugs | Explicit bounds check, bounds-safe `getPixel`, null-guard undo/redo, numeric coercion of inputs, export hygiene, `Layer.getPixel` | 5, 6, 7, 15, 18 | S2 | S | Med | Click-only draw at 1× and 64×; undo across a deleted layer | [ ] |
+| S4 | Restore encapsulation | Give `LayerModel` a real pixel API; `layer.js` and `layer-renderer.js` use only that API | 8, 10, 25, 26 | S3 | M | Med-High | Draw → undo → redo at 1×/64×/odd zoom | [ ] |
+| S5 | Unify dirty + commit | One dirty channel; `commit()` marks the model dirty so `force: true` is unnecessary; one render point | 9, 10, 11 | S4 | S | Med | Click without moving paints; undo renders; iteration counts small | [ ] |
+| S6 | Extract history | `workspace/history.js` with `record` / `undoEntry` / `redoEntry` / `dropEntriesFor` | 13, 14, 15, 26 | S5 | M | Med-High | undo → undo → redo → redo; delete a mid-history layer then undo | [ ] |
+| S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory | [ ] |
+| S8 | Tool panel module | `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs | 1, 16, 17 | S7 | M | Med | Switch tools by button; disabled buttons inert | [ ] |
+| S9 | Layers panel module | `workspace/layers-panel.js` owns the layer list and context-menu wiring | 1, 27, 28, 34 | S6, S8 | L | High | Add / select / delete / locked / last-layer behaviours | [ ] |
+| S10 | Download flow module | Extract save / export / modal toggling | 1, 19, 34 | S9 | S | Low | Save, cancel, save-then-cancel | [ ] |
+| S11 | Split grab-bag modules | `utils.js` → `geometry.js`, `shapes.js`, `color.js`; document sentinels; `ContextMenu` class instead of singleton | 1, 20, 35, 40 | S4, S9 | S | Med-Low | Draw + save + undo still work | [ ] |
+| S12 | Split camera from viewport | Pure numbers class + DOM adapter; one transform string; one coordinate mapper; frozen consts | 36, 37 | S11 | M | Med | Grid aligns with pixels at odd zoom | [ ] |
+| S13 | Palette refactor | Selection state in JS, one shared select routine, explicit insertion policy, drop layout thrash | 31, 32, 33, 41 | S2 | M | Med | LMB pick, RMB pick, add swatch | [ ] |
+| S14 | Consolidate CSS + docs | Merge duplicated rules, delete dead rules, add missing state rules; rewrite `ROADMAP.md`, `CHANGELOG.md`, add `ARCHITECTURE.md` | 34, 37, 39 | S2-S13 | S | Low | Visual spot-checks | [ ] |
 
 S1-S9 carry the highest leverage. Stopping after S9 already leaves a much cleaner codebase; S10-S14 are polish.
 
@@ -138,6 +162,9 @@ S1-S9 carry the highest leverage. Stopping after S9 already leaves a much cleane
 6. **Scope check before committing:** `git --no-pager diff --stat` must list only that step's files, and `package.json` must be absent from the diff.
 7. **Rollback unit is one step:** `git checkout -- <files that step touched>` and retry. Never revert an accepted step.
 8. **Smell ids** refer to the table in section 3.
+9. **Anchors beat line numbers.** Before editing, re-find the target with a symbol/regex search (`search_codebase`) instead of trusting a `file:line` ref — refs are pinned to `a49115d` and drift as soon as any step deletes lines. If a step invalidates a reference *inside this document* (a line it deleted, a file it renamed, a smell it fixed), update that reference in the same commit.
+10. **The document is part of the diff.** Every step commit also rewrites section 0's *Steps completed* / *Evidence* rows and ticks that step's `Status` cell in section 4, so `git --no-pager diff --stat` lists `REFACTORING.md` plus the step's files — and still never `package.json`.
+11. **Pure logic gets a mechanical check.** When a step creates a pure module (`History` at S6, `shapePixels` / `interpolatePositions` at S7, `geometry.js` / `shapes.js` / `color.js` at S11, `Camera` at S12), extend `dev/self-check.html` in the same commit and paste its PASS/FAIL output into the commit message body.
 
 ### Dependency order
 
@@ -434,7 +461,9 @@ undo() { this.applyDelta(this.history.undoEntry(), false); }
 redo() { this.applyDelta(this.history.redoEntry(), true); }
 ```
 
-**Done when:** `grep -n "actionStack" workspace/workspace.js` returns nothing; undo → undo → redo → redo restores exactly the same artwork; deleting a layer that owns mid-history entries and then undoing throws nothing; undo after 100+ strokes still works (limit honoured).
+**Self-check page (required at this step):** create `dev/self-check.html` from the section 7 scaffold and add the four `History` checks section 7 lists (empty-stack `undoEntry()`, newest-first order, `redoEntry()` mirroring, `dropEntriesFor` with the 100-entry cap). Paste the PASS lines into the commit message body.
+
+**Done when:** `grep -n "actionStack" workspace/workspace.js` returns nothing; undo → undo → redo → redo restores exactly the same artwork; deleting a layer that owns mid-history entries and then undoing throws nothing; undo after 100+ strokes still works (limit honoured); `dev/self-check.html` prints no FAIL line.
 
 ---
 
@@ -535,7 +564,9 @@ setActiveToolShape(shape) { this.getActiveTool().shape = shape; }
 
 In `index.js`, call `toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape })` inside the setup handler — the default tool is now explicit instead of `Object.keys(toolsMap)[0]` (smell 42).
 
-**Done when:** set pencil size to 6, switch to eraser (range input shows 1), switch back to pencil (shows 6); per-tool shape memory holds; hover preview still follows the cursor; erasing still clears pixels rather than painting `#ffffff`; `grep -rn "getElementById" toolbox/` returns nothing.
+**Self-check page (required at this step):** extend the page with the shape checks section 7 lists (`squarePixels(3, 3, c, 5).length === 25`, `circlePixels(3, 3, c, 5).length === 13` and symmetric, `shapePixels` dispatch for `'circle'` / `'square'` / unknown shape) plus a continuity check on the interpolation generator: `Array.from(interpolatePositions(0, 0, 7, 3))` starts at `(0, 0)`, ends at `(7, 3)`, and every consecutive pair differs by at most 1 on each axis — that is what prevents gaps in a fast drag.
+
+**Done when:** set pencil size to 6, switch to eraser (range input shows 1), switch back to pencil (shows 6); per-tool shape memory holds; hover preview still follows the cursor; erasing still clears pixels rather than painting `#ffffff`; `grep -rn "getElementById" toolbox/` returns nothing; `dev/self-check.html` prints no FAIL line.
 
 ---
 
@@ -716,7 +747,9 @@ export class ContextMenu {
 
 **One-time boot** (smell 20): move the listeners that must exist before setup (`contextMenu` dismissal, layer-list `click`/`contextmenu`, panel wiring) into a `boot()` called once at module evaluation, and guard the setup handler with `if (this.started) return;` so re-submitting the setup form cannot re-register `window`/`document` listeners. `inputController.init()` and `toolManager.init()` stay inside the setup handler but become idempotent.
 
-**Done when:** `utils.js` is gone; `grep -rn "utils.js" .` returns nothing; `new ContextMenu(el)` alone is enough — no `init()` call anywhere (`index.js:223` deleted); submitting Create twice does not double-register listeners (one undo press undoes exactly one stroke); layer right-click menu works after setup.
+**Self-check page (required at this step):** repoint the page's imports from `utils.js` to `shapes.js` / `color.js` / `geometry.js` in this same commit — otherwise `grep -rn "utils.js" .` still matches and the page breaks on the next load — then add section 7's `color.js` checks, including the pinned non-round-trip (`sixBitHexTo0xColor('#ffffff') === 0xffffffff`, not `ERASED_SENTINEL`) and malformed input returning `0xff`.
+
+**Done when:** `utils.js` is gone; `grep -rn "utils\.js" --include="*.js" --include="*.html" .` returns nothing (source-only: this document still discusses the file by name); `new ContextMenu(el)` alone is enough — no `init()` call anywhere (`index.js:223` deleted); submitting Create twice does not double-register listeners (one undo press undoes exactly one stroke); layer right-click menu works after setup; `dev/self-check.html` prints no FAIL line.
 
 ---
 
@@ -766,7 +799,9 @@ export class Camera {
 
 **Fix the signature and the JSDoc** (`viewport.js:14-26`): `constructor(elements, maxZoom)` becomes `constructor({ canvasStack, pixelGrid, checkerboard }, { maxZoom })` with matching JSDoc, and `index.js:60` passes the limit explicitly.
 
-**Done when:** wheel zoom clamps at the documented maximum; at odd zoom levels (3, 7, 13) the pixel grid and checkerboard stay exactly aligned to the canvas edges; `shift`+drag and right-button drag pan; drawing while zoomed lands on the intended pixel; `grep -rn "EventTarget" controller/` returns nothing.
+**Self-check page (required at this step):** uncomment the `Camera` import and add section 7's camera checks — both zoom clamps and their return values (`true` on change, `false` when unchanged), `fit()` producing an integer zoom within `[minZoom, maxZoom]`, `gridCoords` at zoom 3 / 7 / 13 for all four rect corners, and `canvasStackTransform()` / `overlayTransform()` embedding identical `panX`, `panY` and `zoom` values.
+
+**Done when:** wheel zoom clamps at the documented maximum; at odd zoom levels (3, 7, 13) the pixel grid and checkerboard stay exactly aligned to the canvas edges; `shift`+drag and right-button drag pan; drawing while zoomed lands on the intended pixel; `grep -rn "EventTarget" controller/` returns nothing; `dev/self-check.html` prints no FAIL line.
 
 ---
 
@@ -833,12 +868,53 @@ Serve once: `cd /Users/sampo/WebstormProjects/pixxle && python3 -m http.server 8
 
 **Rows to re-run per step:** S2 → all rows (behaviour must be unchanged); S3 → A5, A7, A10; S4 → A2, A3, A4, A6, A10; S5 → A2, A6, A13; S6 → A6, A7; S7 → A2, A3, A4; S8 → A1, A3; S9 → A8, A9; S10 → A10; S11 → A1, A9, A13; S12 → A5, A11; S13 → A2, A4, A12; S14 → visual spot-check of A1, A8, A12.
 
-**Optional dependency-free safety net (allowed, not required):** `dev/self-check.html`, a plain HTML page that imports the real modules and prints PASS/FAIL lines for the pure pieces (`shapePixels`, `interpolatePositions`, `sixBitHexTo0xColor`, `History`, `Camera`). No runner, no dependencies, not part of the app.
+**`dev/self-check.html` — required at S6, S7, S11 and S12.** The manual rows above prove the *product*; this page proves the *pure* parts, and unlike a browser session it produces text a fresh agent can read back and compare. Plain HTML + JS that imports the real modules, prints one line per check, no runner, no dependencies, and `index.html` never imports it. Open it at `http://localhost:8000/dev/self-check.html`.
+
+| Step | Module made pure | Checks to add in that step's commit |
+|---|---|---|
+| S6 | `workspace/history.js` (`History`) | `undoEntry()` on an empty stack returns `null`; after three `record()` calls the first `undoEntry()` is the newest entry; `redoEntry()` mirrors it back to the same order; `dropEntriesFor(2)` removes that layer's entries from both sides and leaves `pointer` consistent (one `undoEntry()` afterwards must return the entry below the removed ones); 101 `record()` calls leave `entries.length === 100` |
+| S7 | `shapePixels` / `squarePixels` / `circlePixels` (become `shapes.js` at S11) | `squarePixels(3, 3, c, 5).length === 25` and it spans x/y 1..5; `circlePixels(3, 3, c, 5).length === 13` and is symmetric about `(3, 3)`; `shapePixels(3, 3, c, 'circle', 5)` equals `circlePixels(...)`, `'square'` equals `squarePixels(...)`, an unknown shape returns exactly one pixel |
+| S11 | `color.js` | `sixBitHexTo0xColor('#ff0000') === 0xff0000ff`; `intToSixBitHex(0xff0000ff) === '#ff0000'`; malformed input returns `0xff` (`parseInt` yields `NaN`, coerced by `<< 8`) — pin the behaviour, do not "fix" it here; and pin the known non-round-trip: `sixBitHexTo0xColor('#ffffff') === 0xffffffff`, which is **not** `ERASED_SENTINEL` (`0xffffff00`) — the reason `intToSixBitHex` is the only safe way to print that sentinel |
+| S12 | `controller/camera.js` (`Camera`) | `setZoom(1000)` returns `true` and leaves `zoom === maxZoom`; the same call again returns `false`; `setZoom(0.2)` clamps to `minZoom`; `fit()` respects `initialFactor` and never returns a fractional zoom; `gridCoords` at zoom 3, 7, 13 maps a client point inside the rect to the expected cell for every corner; `canvasStackTransform()` and `overlayTransform()` embed identical `panX/panY/zoom` values |
+
+Scaffold — keep this shape and add rows as the steps land:
+
+```html
+<!doctype html>
+<meta charset=utf-8>
+<title>pixxle self-check</title>
+<script type=module>
+import {History} from '../workspace/history.js';
+import {shapePixels} from '../utils.js';            // '../shapes.js' after S11
+import {sixBitHexTo0xColor, intToSixBitHex} from '../utils.js';
+// import {Camera} from '../controller/camera.js';  // after S12
+
+function check(name, ok, got) {
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
+}
+
+const h = new History();
+check('empty undo is null', h.undoEntry() === null, h.undoEntry());
+h.record({ layerId: 1, delta: 'a' });
+h.record({ layerId: 2, delta: 'b' });
+check('undo newest first', h.undoEntry().delta === 'b', h.undoEntry());
+
+const px = squarePixelsViaShape();
+function squarePixelsViaShape() {
+    return shapePixels(3, 3, 0xff0000ff, 'square', 5);
+}
+check('square size 5 area', px.length === 25, px.length);
+check('hex round-trip', intToSixBitHex(sixBitHexTo0xColor('#ff0000')) === '#ff0000',
+    intToSixBitHex(sixBitHexTo0xColor('#ff0000')));
+</script>
+```
+
+A check that can only be judged by looking at rendered pixels belongs in the manual rows above, not on this page.
 
 ## 8. Forbidden actions
 
 - Installing anything: no `npm`, `npx` or `node` usage, no `node_modules`, no lockfile, and no edits to `package.json` (its `"test": "echo \"Error: no test specified\" && exit 1"` stays as-is).
-- Adding ESLint, Prettier, EditorConfig, TypeScript config, a bundler, a test framework or CI.
+- Adding ESLint, Prettier, EditorConfig, TypeScript config, a bundler, a test framework or CI. `dev/self-check.html` is not a test framework: it has no runner, no dependencies, no CLI and no script entry in `package.json`, and it is never referenced from `index.html`. If it ever gains any of those, it has crossed this line.
 - Renaming the public classes (`Workspace`, `Layer`, `LayerModel`, `LayerRenderer`, `Viewport`, `InputController`, `ToolManager`) outside the step that owns the change.
 - Replacing the DOM swatch/layer/tool buttons with canvas-drawn UI: the product's UI is HTML; only its ownership changes.
 - Collapsing the staging/commit model into immediate mode: staging is a designed feature (hover preview + one history entry per stroke).
