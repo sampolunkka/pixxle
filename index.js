@@ -58,6 +58,10 @@ const colors = [
 const viewport = new Viewport({canvasStack, pixelGrid, checkerboard}, {maxZoom: 64});
 const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
+// The palette builds its swatches and listeners in init(), not in the constructor.
+// It stays at module scope because neither the bar nor `colors` depends on Create,
+// and `colors` itself is copied by the palette, so this list is never mutated.
+colorPalette.init();
 const toolManager = new ToolManager(workspace, colorPalette);
 const toolPanel = new ToolPanel({ toolManager, toolButtons, sizeInput: toolSize, shapeSelect: toolShape });
 const inputController = new InputController(toolManager, viewport, workspace);

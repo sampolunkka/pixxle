@@ -5,6 +5,7 @@
 <script type=module>
 import {History} from '../workspace/history.js';
 import {Camera} from '../controller/camera.js';
+import {ColorPalette} from '../bottom-bar/color-palette.js';
 import {shapePixels, squarePixels, circlePixels} from '../shapes.js';
 import {interpolatePositions, clientPosToGridCoords, isInsideCanvas} from '../geometry.js';
 import {sixBitHexTo0xColor, intToSixBitHex, makeRandomHex} from '../color.js';
@@ -220,4 +221,109 @@ check('camera: panBy accumulates and ignores a zero pan',
     `${tcam.panX},${tcam.panY}`);
 check('camera: the documented ceiling is the default limit',
     Camera.DEFAULT_MAX_ZOOM === 64 && Camera.MIN_ZOOM === 1, `${Camera.DEFAULT_MAX_ZOOM}/${Camera.MIN_ZOOM}`);
+
+// Palette: selection state, derived classes, insertion policy, no aliasing.
+// A detached bar is enough — none of this depends on the page layout.
+const bar = document.createElement('div');
+bar.className = 'bottom-bar';
+const seeds = ['#ffa502', '#ff6b6b', '#ff9ff3', '#48dbfb', '#1dd1a1',
+    '#10ac84', '#54a0ff', '#5f27cd', '#222f3e', '#c8d6e5'];
+const pal = new ColorPalette(bar, seeds);
+pal.init();
+
+const row = () => [...bar.querySelectorAll('.button-swatch:not(.button-add-item)')];
+const countOf = (cls) => bar.querySelectorAll(`.button-swatch.${cls}`).length;
+const lmb = (el) => el.dispatchEvent(new MouseEvent('click', { button: 0, bubbles: true }));
+const rmb = (el) => el.dispatchEvent(new MouseEvent('contextmenu', { button: 2, bubbles: true }));
+
+check('palette: init builds one swatch per colour, with the + button first',
+    row().length === 10 && bar.children[0].id === 'add-color-button',
+    `${row().length}/${bar.children[0].id}`);
+check('palette: the first swatch is the default primary, no secondary yet',
+    countOf('active-primary') === 1 && countOf('active-secondary') === 0 &&
+    row()[0].classList.contains('active-primary'),
+    `${countOf('active-primary')}/${countOf('active-secondary')}`);
+check('palette: the colour list is a copy of the seed list, not its alias',
+    pal.colors !== seeds && pal.colors.length === 10 && pal.colors[0] === '#ffa502',
+    `${pal.colors.length}/${pal.colors[0]}`);
+check('palette: getPrimaryColor is the cached parse of the primary swatch',
+    pal.primary.hex === '#ffa502' && pal.getPrimaryColor() === sixBitHexTo0xColor('#ffa502'),
+    `${pal.primary.hex}/${pal.getPrimaryColor().toString(16)}`);
+
+const sw5 = row()[4];   // '#1dd1a1'
+const sw8 = row()[7];   // '#5f27cd'
+lmb(sw5);
+check('palette: left-click makes the clicked swatch the only primary',
+    pal.primary.hex === '#1dd1a1' && sw5.classList.contains('active-primary') &&
+    countOf('active-primary') === 1 && !row()[0].classList.contains('active-primary'),
+    `${pal.primary.hex}/${countOf('active-primary')}`);
+check('palette: the colour the tools read follows the selection',
+    pal.getPrimaryColor() === sixBitHexTo0xColor('#1dd1a1'), pal.getPrimaryColor().toString(16));
+
+rmb(sw8);
+check('palette: right-click sets one secondary and leaves the primary alone',
+    pal.secondary.hex === '#5f27cd' && row()[7] === sw8 && sw8.classList.contains('active-secondary') &&
+    countOf('active-secondary') === 1 && pal.primary.hex === '#1dd1a1',
+    `${pal.secondary.hex}/${pal.primary.hex}/${countOf('active-secondary')}`);
+
+lmb(sw8);
+check('palette: left-clicking the secondary swaps both roles and both classes',
+    pal.primary.hex === '#5f27cd' && pal.secondary.hex === '#1dd1a1' &&
+    sw8.classList.contains('active-primary') && sw5.classList.contains('active-secondary') &&
+    countOf('active-primary') === 1 && countOf('active-secondary') === 1,
+    `${pal.primary.hex}/${pal.secondary.hex}/${countOf('active-primary')}/${countOf('active-secondary')}`);
+
+rmb(sw8);
+check('palette: right-clicking the primary mirrors the swap',
+    pal.primary.hex === '#1dd1a1' && pal.secondary.hex === '#5f27cd' &&
+    sw5.classList.contains('active-primary') && sw8.classList.contains('active-secondary'),
+    `${pal.primary.hex}/${pal.secondary.hex}`);
+
+lmb(sw5);
+check('palette: re-selecting the primary changes nothing and doubles no class',
+    pal.primary.hex === '#1dd1a1' && pal.secondary.hex === '#5f27cd' &&
+    countOf('active-primary') === 1 && countOf('active-secondary') === 1,
+    `${pal.primary.hex}/${pal.secondary.hex}`);
+
+const firstBefore = row()[0];
+// The pop-in class is dropped by a frame callback; a headless run does not promise
+// to paint a frame, so the callback is captured and run by hand instead of awaited.
+const rafQueue = [];
+const realRaf = window.requestAnimationFrame;
+window.requestAnimationFrame = (fn) => { rafQueue.push(fn); return 0; };
+lmb(bar.children[0]);                       // the + button: { at: 'start' }
+const added = row()[0];
+check('palette: the + button adds one swatch at the start of the row',
+    row().length === 11 && bar.children[0].id === 'add-color-button' &&
+    bar.children[1] === added && added !== firstBefore,
+    `${row().length}/${bar.children[0].id}/${bar.children[1] === added}`);
+check('palette: the new swatch pops in and the bar is left with no inline width',
+    added.classList.contains('swatch-enter') && added.style.backgroundColor !== '' && bar.style.width === '',
+    `${added.className}/'${bar.style.width}'`);
+check('palette: the seed array is untouched and colors matches the visible row',
+    seeds.length === 10 && pal.colors.length === 11 &&
+    pal.colors.every((hex, i) => hex === row()[i].dataset.color),
+    `${seeds.length}/${pal.colors.length}`);
+
+pal.setPrimaryColor('#00ff00');
+check('palette: setPrimaryColor moves the record, the swatch and colors together',
+    pal.primary.swatch === sw5 && sw5.dataset.color === '#00ff00' &&
+    pal.getPrimaryColor() === sixBitHexTo0xColor('#00ff00') &&
+    pal.colors[row().indexOf(sw5)] === '#00ff00',
+    `${sw5.dataset.color}/${pal.colors[row().indexOf(sw5)]}`);
+let rejected = 'no throw';
+try { pal.setPrimaryColor(0x00ff00ff); } catch (e) { rejected = e instanceof TypeError ? 'TypeError' : String(e); }
+check('palette: a colour that is not a hex string is rejected loudly', rejected === 'TypeError', rejected);
+check('palette: the width animation and the empty stub are gone from the API',
+    !('makeActivePrimary' in pal) && !('animateParentWidthDuring' in pal),
+    `${'makeActivePrimary' in pal}/${'animateParentWidthDuring' in pal}`);
+pal.init();
+check('palette: a second init() builds nothing a second time',
+    row().length === 11 && countOf('active-primary') === 1, `${row().length}/${countOf('active-primary')}`);
+
+while (rafQueue.length) rafQueue.shift()();
+window.requestAnimationFrame = realRaf;
+check('palette: the frame callback clears the pop-in class, no inline width stuck on the bar',
+    bar.querySelectorAll('.swatch-enter').length === 0 && bar.style.width === '',
+    `${bar.querySelectorAll('.swatch-enter').length}/'${bar.style.width}'`);
 </script>

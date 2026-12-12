@@ -301,6 +301,100 @@ async function run() {
     check('S10: drawing works again after Cancel', painted() < fgPainted, `${fgPainted}->${painted()}`);
     check('S10: Cancel wrote no file', downloads.length === beforeCancel, downloads.length);
 
+    // S13 (A12): the palette's selection state, its insertion policy and the colour
+    // a stroke really uses. Runs before the zoom rows, which change the geometry.
+    const barEl = doc.querySelector('.bottom-bar');
+    const swatchEls = () => [...doc.querySelectorAll('.bottom-bar .button-swatch:not(.button-add-item)')];
+    const swatchCount = () => doc.querySelectorAll('.bottom-bar .button-swatch:not(.button-add-item)').length;
+    const classCount = (cls) => doc.querySelectorAll('.button-swatch.' + cls).length;
+    const lmbOn = (el) => el.dispatchEvent(new w.MouseEvent('click', { button: 0, bubbles: true }));
+    const rmbOn = (el) => el.dispatchEvent(new w.MouseEvent('contextmenu', { button: 2, bubbles: true }));
+    const rgbaAt = (gx, gy) => [...$('foreground-canvas').getContext('2d').getImageData(gx, gy, 1, 1).data];
+    const rgbOf = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    const paintedWith = (gx, gy, el) => {
+        const d = rgbaAt(gx, gy);
+        return d[3] === 255 && d.slice(0, 3).join() === rgbOf(el.dataset.color).join();
+    };
+
+    check('A12: the bar starts with ten swatches, one primary and no secondary',
+        swatchCount() === 10 && classCount('active-primary') === 1 && classCount('active-secondary') === 0 &&
+        swatchEls()[0].classList.contains('active-primary'),
+        `${swatchCount()}/${classCount('active-primary')}/${classCount('active-secondary')}`);
+
+    doc.querySelector('[data-tool=pencil]').click();
+    $('tool-size').value = '1';
+    $('tool-size').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('tool-shape').value = 'square';
+    $('tool-shape').dispatchEvent(new w.Event('change', { bubbles: true }));
+
+    const swatchEl = swatchEls()[5];      // '#10ac84'
+    const otherEl = swatchEls()[8];       // '#222f3e'
+    lmbOn(swatchEl);
+    check('A12: a left-click on a swatch makes it the only primary',
+        classCount('active-primary') === 1 && swatchEl.classList.contains('active-primary') &&
+        !swatchEls()[0].classList.contains('active-primary'),
+        `${classCount('active-primary')}/${swatchEl.dataset.color}`);
+    let [pxA, pyA] = cellCentre(8, 8);
+    pointer('pointerdown', pxA, pyA, 0);
+    pointer('pointerup', pxA, pyA, 0);
+    check('A12: the newly selected colour is what the stroke paints', paintedWith(8, 8, swatchEl),
+        `${rgbaAt(8, 8).join(',')} vs ${swatchEl.dataset.color}`);
+
+    rmbOn(otherEl);
+    check('A12: a right-click sets one secondary and leaves the primary alone',
+        classCount('active-secondary') === 1 && otherEl.classList.contains('active-secondary') &&
+        classCount('active-primary') === 1 && swatchEl.classList.contains('active-primary'),
+        `${classCount('active-secondary')}/${classCount('active-primary')}`);
+    lmbOn(otherEl);
+    check('A12: left-clicking the secondary swaps the two roles',
+        otherEl.classList.contains('active-primary') && swatchEl.classList.contains('active-secondary') &&
+        classCount('active-primary') === 1 && classCount('active-secondary') === 1,
+        `${otherEl.dataset.color}/${swatchEl.dataset.color}`);
+    rmbOn(otherEl);
+    check('A12: right-clicking the primary mirrors that swap',
+        swatchEl.classList.contains('active-primary') && otherEl.classList.contains('active-secondary'),
+        `${swatchEl.dataset.color}/${otherEl.dataset.color}`);
+    lmbOn(swatchEl);
+    check('A12: selecting the same swatch again doubles no class',
+        classCount('active-primary') === 1 && classCount('active-secondary') === 1 &&
+        swatchEl.classList.contains('active-primary') && otherEl.classList.contains('active-secondary'),
+        `${classCount('active-primary')}/${classCount('active-secondary')}`);
+
+    const countBefore = swatchCount();
+    // The pop-in class is dropped by a frame callback, and a headless run is not
+    // guaranteed to paint one (an `await` on rAF here stalls the whole run). The
+    // palette is the only rAF user in the app, so the callback is captured and
+    // run by hand instead.
+    const rafQueue = [];
+    const realRaf = w.requestAnimationFrame;
+    w.requestAnimationFrame = (fn) => { rafQueue.push(fn); return 0; };
+    $('add-color-button').click();
+    const newEl = swatchEls()[0];
+    check('A12: the + button adds one swatch at the start of the row, never before itself',
+        swatchCount() === countBefore + 1 && barEl.children[0].id === 'add-color-button' &&
+        barEl.children[1] === newEl && newEl !== swatchEl,
+        `${countBefore}->${swatchCount()}/${barEl.children[0].id}`);
+    check('A12: the new swatch pops in and the bar keeps no inline width',
+        newEl.classList.contains('swatch-enter') && newEl.style.backgroundColor !== '' && barEl.style.width === '',
+        `${newEl.className}/'${barEl.style.width}'`);
+    lmbOn(newEl);
+    let [pxB, pyB] = cellCentre(9, 9);
+    pointer('pointerdown', pxB, pyB, 0);
+    pointer('pointerup', pxB, pyB, 0);
+    check('A12: the new swatch can be drawn with immediately', paintedWith(9, 9, newEl),
+        `${rgbaAt(9, 9).join(',')} vs ${newEl.dataset.color}`);
+    while (rafQueue.length) rafQueue.shift()();
+    check('A12: the frame callback clears the pop-in class and no inline width appears',
+        !newEl.classList.contains('swatch-enter') && barEl.style.width === '',
+        `${newEl.className}/'${barEl.style.width}'`);
+    $('add-color-button').click();
+    check('A12: a second + press keeps the newest colour leftmost',
+        swatchCount() === countBefore + 2 && barEl.children[1] === swatchEls()[0] &&
+        swatchEls()[0] !== newEl,
+        `${swatchCount()}/${swatchEls()[0].dataset.color}/${newEl.dataset.color}`);
+    while (rafQueue.length) rafQueue.shift()();
+    w.requestAnimationFrame = realRaf;
+
     // S12 (A11 + A5): zoom, pan and drawing through the real wheel and pointer
     // events. Deliberately last: zooming changes the geometry every earlier row
     // measures with. Assertions read rendered geometry, because the browser
