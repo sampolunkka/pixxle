@@ -6,7 +6,6 @@
 
     --text-primary: #f5f5f5;
     --text-secondary: #eee;
-    --text-tertiary: #ccc;
 
     --background-primary: #222;
     --background-secondary: #3d3d3d;
@@ -17,19 +16,10 @@
 
     --border-radius-sm: 4px;
     --border-radius-md: 6px;
-    --border-radius-lg: 8px;
 
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
     --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.3);
     --shadow-lg: 0 6px 20px rgba(0, 0, 0, 0.4);
-    --shadow-xl: 0 12px 32px rgba(0, 0, 0, 0.5);
 
-    --preview-w: 200px;
-    --preview-h: 200px;
-
-    --scroll-thumb: #999;
-    --scroll-thumb-hover: #999;
-    --scroll-track: transparent;
     --pixel-size: 16px;
 }
 
@@ -42,28 +32,7 @@ body {
     overflow: hidden;
 }
 
-
-
-.panel {
-    background: var(--background-secondary);
-    border: 1px solid var(--border-primary);
-    box-shadow: var(--shadow-lg);
-    padding: 8px;
-    border-radius: 6px;
-    z-index: 1000;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    box-sizing: border-box;
-}
-
 label {
-    color: var(--text-secondary);
-}
-
-.label-primary {
-    font-size: 16px;
-    font-weight: 600;
     color: var(--text-secondary);
 }
 
@@ -74,31 +43,8 @@ label {
     font-size: 14px;
 }
 
-.context-top-left {
-    position: absolute;
-    left: var(--side-gap);
-    top: var(--top-gap);
-    z-index: 999;
-}
-
-
-.context-bottom-left {
-    position: absolute;
-    left: var(--side-gap);
-    bottom: var(--top-gap);
-    z-index: 999;
-}
-
-.context-bottom-right {
-    position: absolute;
-    right: var(--side-gap);
-    bottom: var(--top-gap);
-    z-index: 999;
-}
-
-.top-bar {
+.top-bar, .bottom-bar {
     position: fixed;
-    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     max-width: calc(100% - 48px);
@@ -111,19 +57,46 @@ label {
     box-shadow: var(--shadow-lg);
     border-radius: var(--border-radius-md);
     z-index: 1000;
-    transition: width 600ms ease;
     gap: 8px;
 }
 
-
-.inline-setup input[type="number"] {
-    width: 64px;
+/* The setup bar (index.html:30) and the palette bar (index.html:98) are the same
+   chrome; the two rules below only say which edge each one sits on. There is no
+   width transition: S13 removed the JS width animation, and CSS cannot animate
+   an `auto` width in the first place. */
+.top-bar {
+    top: 12px;
 }
 
+.bottom-bar {
+    bottom: 12px;
+}
 
+/* The three fixed groups in index.html (size/shape, Clear, Save): identical
+   anchoring, only the edge offsets differ. */
+.context-top-left, .context-bottom-left, .context-bottom-right {
+    position: absolute;
+    z-index: 999;
+}
+
+.context-top-left {
+    left: var(--side-gap);
+    top: var(--top-gap);
+}
+
+.context-bottom-left {
+    left: var(--side-gap);
+    bottom: var(--top-gap);
+}
+
+.context-bottom-right {
+    right: var(--side-gap);
+    bottom: var(--top-gap);
+}
 
 .left-bar {
     position: fixed;
+    left: var(--side-gap);
     top: calc(var(--side-gap) + var(--top-bar-height));
     display: flex;
     flex-direction: column;
@@ -135,27 +108,12 @@ label {
     box-sizing: border-box;
 }
 
-.left-bar {
-    left: var(--side-gap);
-}
-
-
 .tool-label {
     margin-left: 12px;
     display: inline-flex;
     align-items: center;
     gap: 4px;
 }
-
-
-
-
-
-
-
-
-
-
 
 .workspace {
     width: 100vw;
@@ -242,6 +200,18 @@ label {
 .button-layer.locked {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+/* A layer button can be both active and locked (S9 keeps the active marker),
+   so the locked look has to outrank the active one, and `.button-layer` clears
+   the outline, which means keyboard focus needs its own ring. */
+.button-layer.active.locked {
+    opacity: 0.4;
+}
+
+.button-layer:focus-visible {
+    outline: 2px solid var(--text-secondary);
+    outline-offset: 2px;
 }
 
 
@@ -381,14 +351,7 @@ label {
 }
 
 
-.button-primary {
-    padding: 8px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--border-secondary);
-    background: var(--background-tertiary);
-    color: var(--text-secondary);
-    cursor: pointer;
-}
+.button-primary, 
 
 .button-secondary {
     padding: 8px 14px;
@@ -399,24 +362,19 @@ label {
     cursor: pointer;
 }
 
-/* bottom bar */
-.bottom-bar {
-    position: fixed;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: calc(100% - 48px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 8px 12px;
-    background: var(--background-secondary);
-    border: 1px solid var(--border-primary);
-    box-shadow: var(--shadow-lg);
-    border-radius: var(--border-radius-md);
-    z-index: 1000;
-    transition: width 600ms ease;
-    gap: 8px;
+.button-primary {
+    color: var(--text-secondary);
+}
+
+.button-secondary {
+    color: var(--text-primary);
+}
+
+/* index.html:23 marks the Clear button `disabled` and tool-panel.js:16 skips
+   such buttons, so it has to look unavailable as well as stay inert. */
+.button-primary.disabled, .button-secondary.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .right-bar {
@@ -430,7 +388,6 @@ label {
     justify-content: center;
     align-items: center;
     z-index: 1000;
-    transition: height 600ms ease;
     gap: 8px;
     height: 70%;
 }

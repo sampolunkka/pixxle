@@ -27,8 +27,9 @@ This file is the refactor's only durable memory. Update it in **every** step com
 |---|---|
 | Branch | `qwen-refactor` |
 | Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
-| Steps completed | S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13 - **S14 is next** |
-| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty; S7: `toolbox/paint-tool.js` holds the shared stroke template (`PencilTool`/`EraserTool` are colour hooks only), size/shape/drawing live on `Tool`, `ToolManager.init(toolsMap, {defaultName, sizeInput, shapeSelect})` replaces the shadow `toolSettings` map (no `document.getElementById` left in `toolbox/`), tools receive a `{workspace, palette}` context instead of the raw `Event`, `dev/self-check.html` prints 25 PASS lines and no FAIL (`shapes:` and `interp:` sections added); S8: `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs (`index.js` registers no tool listeners; `syncActiveClass()` derives `active` from `toolManager.activeToolName`, `ToolPanel.init()` is idempotent); S9: `workspace/layers-panel.js` owns the layer list, add/select/delete and the menu dismissal (`index.js` registers no layer listeners, 0 `renderLayersPanel`, 4 `// TODO: Move this to separate module which handles Layer UI` comments gone), `Workspace.onLayersChanged` is the single repaint hook, `dev/_app-probe.html` 48 PASS / 0 FAIL; S10: `download-panel.js` owns the save/download/cancel flow (`index.js` registers no save/download listeners — `grep -c "downloadForm.addEventListener\\|saveButton.addEventListener\\|cancelDownloadButton.addEventListener\\|filenameInput.value" index.js` → 0, and both `//TODO: Helper method for toggling disableinput` comments are gone; `downloadPanel.init()` runs at module scope, as the listeners did before), `dev/_app-probe.html` 59 PASS / 0 FAIL, no console errors; S11: `utils.js` is gone — `geometry.js` (`isInsideCanvas`/`clientPosToGridCoords`/`interpolatePositions`), `shapes.js` (`squarePixels`/`circlePixels`/`shapePixels`), `color.js` (`sixBitHexTo0xColor`/`intToSixBitHex`/`makeRandomHex`) now sit at the repo root, all six importers re-pointed and `grep -rn "utils\.js" --include=*.js --include=*.html .` returns nothing; `ContextMenu` is an exported class that takes its element in the constructor (`contextMenu.init` nowhere: `grep -rn "contextMenu.init" .` empty) and `index.js` constructs it at module scope; the Create handler is guarded by a module-level `started` flag so a second submit re-runs nothing, and `InputController.init()` is idempotent; `dev/self-check.html` 40 PASS / 0 FAIL (15 new `color:` and `geom:` checks), `dev/_app-probe.html` 63 PASS / 0 FAIL, no console errors; S12: `controller/camera.js` holds every view number (`zoom`, `panX/panY`, document `width/height`, `MIN_ZOOM`/`DEFAULT_MAX_ZOOM = 64`/`WHEEL_ZOOM_FACTOR`/`INITIAL_ZOOM_FACTOR`) behind `fit`/`zoomBy`/`setZoom`/`panBy`/`gridCoords`/`canvasStackTransform`/`overlayTransform`/`sizePx`/`#clamp` and touches no DOM, `controller/viewport.js` is now the adapter that owns the three elements plus one `Camera` (`applyTransform()` writes `camera.canvasStackTransform()`, the overlays write `camera.overlayTransform()`, so the two transform strings can no longer drift), `InputController` maps pointers with `this.viewport.gridCoords(e.clientX, e.clientY)` (`#getGridCoords` gone, `clientPosToGridCoords` now imported only by `camera.js`), `extends EventTarget` and the `viewchange` dispatch are gone (`grep -rn "EventTarget\|viewchange\|getZoom\|getGridCoords" --include=*.js .` empty), `index.js` passes `{maxZoom: 64}` explicitly, and the probes read 55 PASS / 0 FAIL (`dev/self-check.html`, 15 new `camera:` checks) and 76 PASS / 0 FAIL (`dev/_app-probe.html`, 13 new A11/A5 rows), no console errors; S13: `bottom-bar/color-palette.js` (179 lines) holds the roles in `primary`/`secondary` records `{swatch, hex, color}` and one `#select(role, swatch)` whose swap rule both handlers used to duplicate, with `#syncClasses()` deriving `.active-primary`/`.active-secondary` from those fields; `makeActivePrimary()`, `animateParentWidthDuring()` and the always-true `if (append || colors.length < 1)` are gone (`grep -rn "makeActivePrimary\|animateParentWidthDuring\|transitionend\|scrollWidth" --include=*.js .` empty, and the palette is the only `requestAnimationFrame` user in the app), insertion is `addColor(hex, {at:'start'|'end'})` with `#firstSwatch()`/`#swatchElements()` on `.button-swatch:not(.button-add-item)` replacing `children[1]`, the seed array is copied and `colors` spliced in swatch order so `setPrimaryColor` moves record + element + array together, and `init()` (guarded by `#built`) does the DOM/listener work with `index.js:63` calling it; probes read 73 PASS / 0 FAIL (`dev/self-check.html`, 18 new `palette:` checks) and 88 PASS / 0 FAIL (`dev/_app-probe.html`, 12 new `A12` rows), 25 PASS (`dev/_s7-probe.html`), no console errors |
+| Steps completed | S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14 - **every step in section 4 reads `[x]`; the refactor is finished** |
+| Standing instruction (from the user, 12 Dec 2026) | Drive the remaining steps **without waiting for a prompt between them**: when a step's checks are green, commit it and immediately start the next one, until every step in section 4 reads `[x]`. This row is the record of that instruction - re-read it after any context compaction and keep the run going. It does not relax any other rule: each step is still its own commit, with its own probe run and its own doc update. |
+| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines then; S14 brings it to 428); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty; S7: `toolbox/paint-tool.js` holds the shared stroke template (`PencilTool`/`EraserTool` are colour hooks only), size/shape/drawing live on `Tool`, `ToolManager.init(toolsMap, {defaultName, sizeInput, shapeSelect})` replaces the shadow `toolSettings` map (no `document.getElementById` left in `toolbox/`), tools receive a `{workspace, palette}` context instead of the raw `Event`, `dev/self-check.html` prints 25 PASS lines and no FAIL (`shapes:` and `interp:` sections added); S8: `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs (`index.js` registers no tool listeners; `syncActiveClass()` derives `active` from `toolManager.activeToolName`, `ToolPanel.init()` is idempotent); S9: `workspace/layers-panel.js` owns the layer list, add/select/delete and the menu dismissal (`index.js` registers no layer listeners, 0 `renderLayersPanel`, 4 `// TODO: Move this to separate module which handles Layer UI` comments gone), `Workspace.onLayersChanged` is the single repaint hook, `dev/_app-probe.html` 48 PASS / 0 FAIL; S10: `download-panel.js` owns the save/download/cancel flow (`index.js` registers no save/download listeners — `grep -c "downloadForm.addEventListener\\|saveButton.addEventListener\\|cancelDownloadButton.addEventListener\\|filenameInput.value" index.js` → 0, and both `//TODO: Helper method for toggling disableinput` comments are gone; `downloadPanel.init()` runs at module scope, as the listeners did before), `dev/_app-probe.html` 59 PASS / 0 FAIL, no console errors; S11: `utils.js` is gone — `geometry.js` (`isInsideCanvas`/`clientPosToGridCoords`/`interpolatePositions`), `shapes.js` (`squarePixels`/`circlePixels`/`shapePixels`), `color.js` (`sixBitHexTo0xColor`/`intToSixBitHex`/`makeRandomHex`) now sit at the repo root, all six importers re-pointed and `grep -rn "utils\.js" --include=*.js --include=*.html .` returns nothing; `ContextMenu` is an exported class that takes its element in the constructor (`contextMenu.init` nowhere: `grep -rn "contextMenu.init" .` empty) and `index.js` constructs it at module scope; the Create handler is guarded by a module-level `started` flag so a second submit re-runs nothing, and `InputController.init()` is idempotent; `dev/self-check.html` 40 PASS / 0 FAIL (15 new `color:` and `geom:` checks), `dev/_app-probe.html` 63 PASS / 0 FAIL, no console errors; S12: `controller/camera.js` holds every view number (`zoom`, `panX/panY`, document `width/height`, `MIN_ZOOM`/`DEFAULT_MAX_ZOOM = 64`/`WHEEL_ZOOM_FACTOR`/`INITIAL_ZOOM_FACTOR`) behind `fit`/`zoomBy`/`setZoom`/`panBy`/`gridCoords`/`canvasStackTransform`/`overlayTransform`/`sizePx`/`#clamp` and touches no DOM, `controller/viewport.js` is now the adapter that owns the three elements plus one `Camera` (`applyTransform()` writes `camera.canvasStackTransform()`, the overlays write `camera.overlayTransform()`, so the two transform strings can no longer drift), `InputController` maps pointers with `this.viewport.gridCoords(e.clientX, e.clientY)` (`#getGridCoords` gone, `clientPosToGridCoords` now imported only by `camera.js`), `extends EventTarget` and the `viewchange` dispatch are gone (`grep -rn "EventTarget\|viewchange\|getZoom\|getGridCoords" --include=*.js .` empty), `index.js` passes `{maxZoom: 64}` explicitly, and the probes read 55 PASS / 0 FAIL (`dev/self-check.html`, 15 new `camera:` checks) and 76 PASS / 0 FAIL (`dev/_app-probe.html`, 13 new A11/A5 rows), no console errors; S13: `bottom-bar/color-palette.js` (179 lines) holds the roles in `primary`/`secondary` records `{swatch, hex, color}` and one `#select(role, swatch)` whose swap rule both handlers used to duplicate, with `#syncClasses()` deriving `.active-primary`/`.active-secondary` from those fields; `makeActivePrimary()`, `animateParentWidthDuring()` and the always-true `if (append \|\| colors.length < 1)` are gone (`grep -rn "makeActivePrimary\|animateParentWidthDuring\|transitionend\|scrollWidth" --include=*.js .` empty, and the palette is the only `requestAnimationFrame` user in the app), insertion is `addColor(hex, {at:'start' \| 'end'})` with `#firstSwatch()`/`#swatchElements()` on `.button-swatch:not(.button-add-item)` replacing `children[1]`, the seed array is copied and `colors` spliced in swatch order so `setPrimaryColor` moves record + element + array together, and `init()` (guarded by `#built`) does the DOM/listener work with `index.js:63` calling it; probes read 73 PASS / 0 FAIL (`dev/self-check.html`, 18 new `palette:` checks), 25 PASS (`dev/_s7-probe.html`) and 88 PASS / 0 FAIL (`dev/_app-probe.html`, 12 new `A12` rows), no console errors; S14: `styles.css` is 428 lines with 0 duplicated selectors, 49 rules and 0 rules whose class no JS writes (`.panel`, `.label-primary`, `.inline-setup input[type="number"]`, the duplicate `.left-bar` and the four near-identical .context-* rules are gone, `--preview-w/--preview-h`, `--shadow-sm/--shadow-xl`, `--scroll-thumb*`, `--scroll-track`, `--text-tertiary` and `--border-radius-lg` deleted (the only `--shadow-*` left are `--shadow-md`/`--shadow-lg`), `.top-bar, .bottom-bar` share one rule whose edge-free declarations are specialised by two four-line rules, and the classes JS writes but CSS never had now exist: `.button-layer.active.locked`, `.button-layer:focus-visible`, `.button-primary.disabled, .button-secondary.disabled`; `ROADMAP.md` is product work only (its three already-done lines moved to a Done section), `CHANGELOG.md` gained Changed + Fixed (this refactor) bullets, and `ARCHITECTURE.md` (125 lines) records the boot sequence, the module map, the 10 ownership rules, the S13 palette state model, the class/CSS pairing table and the verification commands; the probes now read 73 / 25 / 102 PASS, 0 FAIL, no console errors (the app probe gained 14 `CSS:` rows that read `document.styleSheets` inside the iframe, which is what makes this step machine-checkable) |
 
 **Find the next step before opening any source file:**
 
@@ -62,6 +63,30 @@ Then read, in this order: this section → section 1 (constraints) → the secti
 2. Open `http://localhost:8000/` and run the relevant rows of the Acceptance Checklist.
 3. `?debug=1` enables debug logging (introduced in step S2).
 4. Confirm scope: `git --no-pager diff --stat` must touch only that step's files, and `package.json` must be unmodified.
+
+### How to verify without a browser (headless harness, `dev/`)
+
+```bash
+cd /Users/sampo/WebstormProjects/pixxle && sh dev/run-probes.sh dev/self-check.html dev/_s7-probe.html dev/_app-probe.html
+```
+
+The script serves the repo over `http://127.0.0.1:8765` (Chrome refuses `file://` module imports),
+opens each page in headless Chrome with a 20s virtual-time budget, and prints `PASS=… FAIL=…`,
+the failing rows, and any console error. Every page prints one `PASS <name>` / `FAIL <name>` line
+per assertion. The harness pages are committed like any other source file (`.gitignore` only holds
+`.DS_Store` and `.idea/`), but `index.html` never imports them, so shipping the app is
+unaffected by them; a deleted page is only visible in `git status`, which is why the expected
+row counts are pinned here:
+
+| Page | What it proves | Expected |
+|---|---|---|
+| `dev/self-check.html` | pure logic in Node-free isolation: `History` (push/cap/undo/redo/per-layer drop), `LayerModel` bounds + dirty staging + `clear()`, `Camera` zoom clamping / pan clamping / `cellAt` wrap-free mapping / transform strings (canvas + overlay identical), shape stamps, colour conversion, `ColorPalette` on a detached `.bottom-bar` | **73 lines, all `PASS`** |
+| `dev/_s7-probe.html` | the layer/render path against a real canvas: hover staging shows ink without committing, release commits exactly the touched cells and repaints only them, eraser commits alpha-0, undo/redo move pixels + dirty + render state | **25 lines, all `PASS`** |
+| `dev/_app-probe.html` | the real `index.html` in a same-origin iframe: A1 boot, A2 clicks paint, A3 hover preview, A4 eraser, A5 edge clamp, A6 undo/redo, A8/A9 layers + Delete Layer menu, A10 undo across deleted layers, A11 zoom/pan/grid alignment, A12 palette state, and 14 `CSS:` rows reading `styles.css` through `document.styleSheets` | **102 lines, all `PASS`** |
+
+Add rows to the closest matching page and to that step's `Verified:` block in the same commit; the
+counts above are the ledger. Pointer events, context menus, form submits and downloads still need
+the manual pass in section 7 - a headless probe proves state, not pixels on screen.
 
 ### Rollback rule
 
@@ -148,7 +173,7 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 | S11 | Split grab-bag modules | `utils.js` → `geometry.js`, `shapes.js`, `color.js`; document sentinels; `ContextMenu` class instead of singleton | 1, 20, 35, 40 | S4, S9 | S | Med-Low | Draw + save + undo still work | [x] |
 | S12 | Split camera from viewport | Pure numbers class + DOM adapter; one transform string; one coordinate mapper; frozen consts | 36, 37 | S11 | M | Med | Grid aligns with pixels at odd zoom | [x] |
 | S13 | Palette refactor | Selection state in JS, one shared select routine, explicit insertion policy, drop layout thrash | 31, 32, 33, 41 | S2 | M | Med | LMB pick, RMB pick, add swatch | [x] |
-| S14 | Consolidate CSS + docs | Merge duplicated rules, delete dead rules, add missing state rules; rewrite `ROADMAP.md`, `CHANGELOG.md`, add `ARCHITECTURE.md` | 34, 37, 39 | S2-S13 | S | Low | Visual spot-checks | [ ] |
+| S14 | Consolidate CSS + docs | Merge duplicated rules, delete dead rules, add missing state rules; rewrite `ROADMAP.md`, `CHANGELOG.md`, add `ARCHITECTURE.md` | 34, 37, 39 | S2-S13 | S | Low | no dead custom property survives in `styles.css`, no selector appears twice in the stylesheet, the bars/menu buttons/locked layer buttons look unchanged, docs describe the current tree | [x] |
 
 S1-S9 carry the highest leverage. Stopping after S9 already leaves a much cleaner codebase; S10-S14 are polish.
 
@@ -893,6 +918,60 @@ export class Camera {
 - `ROADMAP.md`: mark `[x] Decouple input handling from index.js` once S8/S9 land; add the deliberately open items created by S2 (`Wire Clear button…`, `Arrow-key panning (use e.code)`, `Optional document-preview panel`).
 - `CHANGELOG.md` under `## [Unreleased]`: add `### Changed` lines for the module extractions (tool panel, layers panel, download panel, history, camera) and `### Fixed` lines for the S3/S5 fixes (bounds guard, click-without-move painting, undo across deleted layers, export URL cleanup).
 - New `ARCHITECTURE.md`: the module graph from section 2, the ownership rules (panels own DOM; domain classes receive elements; `LayerModel` owns pixel storage; `stagedIdx` is the staging authority; `commit()` marks the model dirty; colours are `0xRRGGBBAA`), and the acceptance checklist from section 7.
+
+**Verified:**
+
+* `styles.css` 471 -> 428 lines, 49 rules, braces balanced, and a headless read of
+  `document.styleSheets` shows 0 duplicated selectors.
+* Merged: `.top-bar` + `.bottom-bar` (one 13-property rule + two edge rules),
+  `.button-primary` + `.button-secondary` (one box rule + two colour rules), the three real
+  `.context-*` classes (one anchor rule + three two-property rules), the split `.left-bar`
+  rules, and the duplicated `/* bottom bar */ .bottom-bar`.
+* Deleted dead rules and properties: `.panel`, `.label-primary`,
+  `.inline-setup input[type="number"]`, and `--text-tertiary`, `--border-radius-lg`,
+  `--shadow-sm`, `--shadow-xl`, `--preview-w`, `--preview-h`, `--scroll-thumb`,
+  `--scroll-thumb-hover`, `--scroll-track`.
+* Added the state rules JS writes but CSS never had: `.button-layer.active.locked` (a locked
+  layer must stay dimmed even while active, because S9 keeps the active marker),
+  `.button-layer:focus-visible` (`.button-layer` clears the outline) and
+  `.button-primary.disabled, .button-secondary.disabled` (`index.html:23` marks Clear disabled).
+* Every class the JS writes now resolves to a rule, and no rule is left whose class JS stopped
+  writing - both checked mechanically by the probe.
+* `dev/_app-probe.html` gained 14 `CSS:` rows that read the real stylesheet and computed styles
+  inside the iframe: no duplicate selector; the state classes have rules; the dead rules and
+  variables are gone; the setup bar and the palette bar share one box model and differ only by
+  edge; neither animates a width; `.left-bar` kept its merged rule; the three context groups
+  share one anchor rule; the inert Clear button is dimmed with `not-allowed`; a locked layer
+  dims (also when active) without losing size; `.hidden` still beats
+  `.panel-layers-list`; `.swatch-enter` and the selection ring come from classes, not inline
+  styles.
+* Probes after the step: `dev/self-check.html` 73 PASS / 0 FAIL, `dev/_s7-probe.html` 25 PASS
+  / 0 FAIL, `dev/_app-probe.html` 102 PASS / 0 FAIL, no console errors.
+* `ROADMAP.md` (39 lines) moved the three lines the refactor closed into a Done section and
+  lists the real product gaps; `CHANGELOG.md` gained `### Changed` and `### Fixed (this refactor)`
+  under `## [Unreleased]`; new `ARCHITECTURE.md` (125 lines) records the boot sequence, the
+  module map, the ownership rules, the S13 palette state model, the class<->CSS pairing table
+  and the verification commands.
+
+**Left as is on purpose / deviations:**
+
+* The plan suggested a `context-anchor` class; unnecessary - the shared rule lists the three
+  `.context-*` selectors `index.html` actually uses, so no markup changed. `.context-top-right`
+  existed only as a CSS selector with no element, and was deleted.
+* The plan expected `.bottom-bar`'s `transition: width 600ms ease` to take over the resize after
+  `animateParentWidthDuring()` went away. It cannot: the width never changes and CSS does not
+  animate an `auto` width, so both width transitions were deleted. The pop-in animation comes from
+  `.swatch-enter` on the child, which does animate.
+* The plan's dead-rule list (`h1`, `h2`, `.bg-label`, `.panel-color label`, `.panel-preview`,
+  `.preview-viewport*`, `.panel-row`, `.inline-setup input[type="checkbox"]`) and the duplicate
+  `.icon-tool` pair were already removed by S2 - only the entries above were still present.
+* Correction to the S2 ledger: it claims the `#pixel-grid::-webkit-scrollbar*` rules and the
+  `--scroll-*` variables were kept, but `git show f926bf2` (S2) deleted them. Same for
+  `#download-button`, which had no element. Recorded so the ledger is not trusted on that point.
+* `label` and `.label-secondary` were folded into one rule; `.label-primary` had no element in
+  `index.html` and was deleted.
+* No visual properties were retuned: every merged rule carries the declarations the two old
+  rules repeated verbatim, so the only intended visual deltas are the three new state rules.
 
 **Done when:** `styles.css` has no duplicate selectors, and `ROADMAP.md`, `CHANGELOG.md`, `ARCHITECTURE.md` describe the tree as it now is.
 

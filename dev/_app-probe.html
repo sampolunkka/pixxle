@@ -508,5 +508,145 @@ async function run() {
     check('A11: panning stops once the right button is released',
         near(pan3.left, pan2.left) && near(pan3.top, pan2.top),
         `${pan2.left},${pan2.top} -> ${pan3.left},${pan3.top}`);
+
+    // S14: the consolidated stylesheet still has to describe what the JS writes.
+    // `styles.css` is same-origin, so the probe can read the rules themselves,
+    // and computed styles show whether the merged rules still apply.
+    const sheet = doc.styleSheets[0];
+    const rules = [...sheet.cssRules];
+    const selectors = rules.filter(r => r.selectorText).map(r => r.selectorText.trim());
+    const dupes = selectors.filter((s, i) => selectors.indexOf(s) !== i);
+    const hasRule = (sel) => selectors.includes(sel);
+    const rootRule = rules.find(r => r.selectorText === ':root');
+    const rootVar = (name) => rootRule.style.getPropertyValue(name);
+    const cs = (el) => w.getComputedStyle(el);
+
+    check('CSS: no selector is written twice',
+        dupes.length === 0,
+        dupes.join(' | ') || selectors.length);
+
+    const needed = ['.button-layer.active', '.button-layer.locked', '.button-tool.active',
+        '.button-tool.disabled', '.button-swatch.active-primary', '.button-swatch.active-secondary',
+        '.swatch-enter', '.hidden', '.button-primary.disabled, .button-secondary.disabled'];
+    const missing = needed.filter((sel) => !hasRule(sel));
+    check('CSS: every class the JS writes has a rule',
+        missing.length === 0,
+        missing.join(' | ') || selectors.length);
+
+    check('CSS: the rules and variables the refactor orphaned are gone',
+        !hasRule('.panel') && !hasRule('.label-primary') &&
+        !selectors.some(s => s.includes('.inline-setup')) &&
+        rootVar('--preview-w') === '' && rootVar('--preview-h') === '' &&
+        rootVar('--shadow-sm') === '' && rootVar('--shadow-xl') === '' &&
+        rootVar('--scroll-thumb') === '' && rootVar('--scroll-track') === '' &&
+        rootVar('--text-tertiary') === '' && rootVar('--border-radius-lg') === '',
+        `${selectors.filter(s => s.includes('.panel') || s.includes('.inline-setup')).join(' ')}` +
+        ` vars:${rootVar('--preview-w')}/${rootVar('--shadow-xl')}`);
+
+    const barTopEl = doc.querySelector('.top-bar');
+    const barBottomEl = doc.querySelector('.bottom-bar');
+    const csTop = cs(barTopEl);
+    const csBottom = cs(barBottomEl);
+    check('CSS: the setup bar and the palette bar are one box model',
+        csTop.position === 'fixed' && csBottom.position === 'fixed' &&
+        csTop.display === csBottom.display && csTop.gap === csBottom.gap &&
+        csTop.padding === csBottom.padding && csTop.borderRadius === csBottom.borderRadius &&
+        csTop.borderTopColor === csBottom.borderTopColor &&
+        csTop.boxShadow !== 'none' && csBottom.boxShadow !== 'none',
+        `${csTop.display}/${csTop.padding}/${csTop.borderRadius} vs ${csBottom.display}/${csBottom.padding}/${csBottom.borderRadius}`);
+    const shared = '.top-bar, .bottom-bar';
+    const barRule = (sel) => rules.find((r) => r.selectorText === sel);
+    const decl = (sel, prop) => {
+        const r = barRule(sel);
+        return r ? `${prop}=${r.style.getPropertyValue(prop)}` : `${sel} missing`;
+    };
+    check('CSS: the shared rule declares no edge, the per-bar rule declares one',
+        barRule(shared) !== undefined && barRule('.top-bar') !== undefined &&
+        barRule('.bottom-bar') !== undefined &&
+        barRule(shared).style.top === '' && barRule(shared).style.bottom === '' &&
+        barRule(shared).style.position === 'fixed' && barRule(shared).style.display === 'flex' &&
+        barRule('.top-bar').style.top === '12px' && barRule('.top-bar').style.bottom === '' &&
+        barRule('.bottom-bar').style.bottom === '12px' && barRule('.bottom-bar').style.top === '',
+        `${decl(shared, 'position')} ${decl('.top-bar', 'bottom')} ${decl('.bottom-bar', 'top')}`);
+    check('CSS: neither bar animates a width any more',
+        csTop.transitionProperty !== 'width' && csBottom.transitionProperty !== 'width' &&
+        barTopEl.style.width === '' && barBottomEl.style.width === '',
+        `${csTop.transitionProperty}/${csBottom.transitionProperty}`);
+    check('CSS: the left bar kept its merged rule',
+        cs(doc.querySelector('.left-bar')).position === 'fixed' &&
+        cs(doc.querySelector('.left-bar')).left === '12px' &&
+        cs(doc.querySelector('.left-bar')).display === 'flex',
+        `${cs(doc.querySelector('.left-bar')).position}/${cs(doc.querySelector('.left-bar')).left}`);
+
+    const anchor = '.context-top-left, .context-bottom-left, .context-bottom-right';
+    const anchorRule = barRule(anchor);
+    check('CSS: the three context groups share one anchor rule',
+        anchorRule !== undefined && anchorRule.style.position === 'absolute' &&
+        anchorRule.style.zIndex === '999' && anchorRule.style.left === '' && anchorRule.style.top === '' &&
+        anchorRule.style.bottom === '' && anchorRule.style.right === '' &&
+        barRule('.context-top-left').style.left.includes('--side-gap') &&
+        barRule('.context-top-left').style.top.includes('--top-gap') &&
+        barRule('.context-bottom-right').style.right.includes('--side-gap') &&
+        barRule('.context-bottom-right').style.bottom.includes('--top-gap') &&
+        cs(doc.querySelector('.context-top-left')).zIndex === '999',
+        `${anchorRule ? anchorRule.style.zIndex : 'missing'}/${cs(doc.querySelector('.context-top-left')).position}`);
+
+    check('CSS: the inert Clear button looks inert',
+        cs(doc.getElementById('clear-button')).opacity === '0.45' &&
+        cs(doc.getElementById('clear-button')).cursor === 'not-allowed',
+        `${cs(doc.getElementById('clear-button')).opacity}/${cs(doc.getElementById('clear-button')).cursor}`);
+
+    // No layer is locked in the app (no UI locks one yet), so the probe flags the
+    // real layer button, reads the cascade, then unflags it again.
+    const layerBtn = doc.querySelector('#layers-list .button-layer');
+    layerBtn.classList.add('locked');
+    const lockedOpacity = cs(layerBtn).opacity;
+    const lockedCursor = cs(layerBtn).cursor;
+    const lockedWidth = cs(layerBtn).width;
+    const lockedRadius = cs(layerBtn).borderRadius;
+    layerBtn.classList.remove('locked');
+    check('CSS: a locked layer dims, rejects the pointer and keeps its size',
+        lockedOpacity === '0.4' && lockedCursor === 'not-allowed' &&
+        lockedWidth === '36px' && lockedRadius === '50%',
+        `${lockedOpacity}/${lockedCursor}/${lockedWidth}/${lockedRadius}`);
+
+    // S9 keeps the active marker on a locked layer button, so the locked look
+    // has to outrank it instead of the other way round.
+    layerBtn.classList.add('active');
+    layerBtn.classList.add('locked');
+    const dimActive = cs(layerBtn).opacity;
+    layerBtn.classList.remove('locked');
+    const activeOpacity = cs(layerBtn).opacity;
+    layerBtn.classList.remove('active');
+    check('CSS: a locked layer stays dimmed even when it is also active',
+        dimActive === '0.4' && activeOpacity === '1',
+        `${dimActive}/${activeOpacity}`);
+
+    const layersListEl = $('layers-list');
+    layersListEl.classList.add('hidden');
+    const hiddenDisplay = cs(layersListEl).display;
+    layersListEl.classList.remove('hidden');
+    check('CSS: the .hidden utility still beats a panel display',
+        hiddenDisplay === 'none' && cs(layersListEl).display === 'flex',
+        `${hiddenDisplay}/${cs(layersListEl).display}`);
+
+    // `.swatch-enter` fades and scales through a transition, so a computed read right
+    // after adding the class races the first frame; the rule itself is checked instead.
+    const enterRule = rules.find((r) => r.selectorText === '.swatch-enter');
+    const addRule = rules.find((r) => r.selectorText === '.button-add-item');
+    check('CSS: .swatch-enter is a real state rule with a button to animate',
+        enterRule?.style.opacity === '0' && enterRule.style.transform.includes('scale') &&
+        addRule?.style.display === 'flex' && addRule.style.alignItems === 'center' &&
+        addRule.style.width === '28px',
+        `${enterRule ? enterRule.style.opacity + ' ' + enterRule.style.transform : 'missing'}/${addRule ? addRule.style.width : 'missing'}`);
+
+    const ringOn = doc.querySelector('.button-swatch.active-primary');
+    const swatchRow = [...doc.querySelectorAll('.bottom-bar .button-swatch:not(.button-add-item)')];
+    const ringOff = swatchRow.find((s) =>
+        !s.classList.contains('active-primary') && !s.classList.contains('active-secondary'));
+    check('CSS: the selection ring comes from the class, not from inline styles',
+        ringOn !== null && ringOff !== undefined &&
+        cs(ringOn).boxShadow !== 'none' && cs(ringOff).boxShadow === 'none',
+        `${cs(ringOn)?.boxShadow} / ${cs(ringOff)?.boxShadow}`);
 }
 </script>
