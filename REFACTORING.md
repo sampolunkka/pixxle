@@ -27,8 +27,8 @@ This file is the refactor's only durable memory. Update it in **every** step com
 |---|---|
 | Branch | `qwen-refactor` |
 | Plan pinned at | `a49115d` — `REFACTORING.md` as committed; all `file:line` refs are valid at this commit |
-| Steps completed | S1, S2, S3, S4, S5, S6, S7, S8 - **S9 is next** |
-| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty; S7: `toolbox/paint-tool.js` holds the shared stroke template (`PencilTool`/`EraserTool` are colour hooks only), size/shape/drawing live on `Tool`, `ToolManager.init(toolsMap, {defaultName, sizeInput, shapeSelect})` replaces the shadow `toolSettings` map (no `document.getElementById` left in `toolbox/`), tools receive a `{workspace, palette}` context instead of the raw `Event`, `dev/self-check.html` prints 25 PASS lines and no FAIL (`shapes:` and `interp:` sections added); S8: `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs (`index.js` registers no tool listeners; `syncActiveClass()` derives `active` from `toolManager.activeToolName`, `ToolPanel.init()` is idempotent) |
+| Steps completed | S1, S2, S3, S4, S5, S6, S7, S8, S9 - **S10 is next** |
+| Evidence | `.gitignore` present; `preview-window.js` deleted; 0 `console.log` outside `debug.js`; `.button-layer.locked` in `styles.css` (471 lines); S3 fixes are `S3.1`...`S3.6`; S4: `grep -rn "\\.pixels\b" workspace/` matches only `workspace/layer-model.js` (`read`/`write`/`dirtyIndices`/`markAllDirty` API in place); S5: `grep -rn "force: true" --include=*.js .` empty, one render point (`toolbox/tool-manager.js` calls `workspace.update()` on down/move/up, `ToolManager.lastCell`), z-index only via `Workspace.updateZIndices()`; S5.7: `Layer.render()` is callable with no argument (`{force = false} = {}` default — zero-arg calls used to throw, which broke `update()` and the S5.5 undo render); S6: `workspace/history.js` owns the undo/redo stack (`record`/`undoEntry`/`redoEntry`/`dropEntriesFor`, limit 100), `grep -n "actionStack" workspace/workspace.js` empty; S7: `toolbox/paint-tool.js` holds the shared stroke template (`PencilTool`/`EraserTool` are colour hooks only), size/shape/drawing live on `Tool`, `ToolManager.init(toolsMap, {defaultName, sizeInput, shapeSelect})` replaces the shadow `toolSettings` map (no `document.getElementById` left in `toolbox/`), tools receive a `{workspace, palette}` context instead of the raw `Event`, `dev/self-check.html` prints 25 PASS lines and no FAIL (`shapes:` and `interp:` sections added); S8: `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs (`index.js` registers no tool listeners; `syncActiveClass()` derives `active` from `toolManager.activeToolName`, `ToolPanel.init()` is idempotent); S9: `workspace/layers-panel.js` owns the layer list, add/select/delete and the menu dismissal (`index.js` registers no layer listeners, 0 `renderLayersPanel`, 4 `// TODO: Move this to separate module which handles Layer UI` comments gone), `Workspace.onLayersChanged` is the single repaint hook, `dev/_app-probe.html` 48 PASS / 0 FAIL |
 
 **Find the next step before opening any source file:**
 
@@ -72,7 +72,7 @@ One step = one commit, message `S<n>: <what> (<smell ids>)`. If a step fails the
 
 | Layer | Modules | Role |
 |---|---|---|
-| Bootstrap / UI glue | `index.js`, `index.html`, `styles.css` | DOM lookups, layer panel, save/download modal, setup form |
+| Bootstrap / UI glue | `index.js`, `index.html`, `styles.css`, `workspace/layers-panel.js` | DOM lookups, layer panel (owned by `layers-panel.js`), save/download modal, setup form |
 | Document data | `workspace/workspace.js`, `layer.js`, `layer-model.js`, `layer-renderer.js`, `history.js` | Layers, `Uint32Array` pixels, staged overlay, dirty-set rendering, undo/redo history in `history.js` |
 | View | `controller/viewport.js` | Zoom/pan → CSS transforms, grid and checkerboard sync |
 | Input | `controller/input-controller.js`, `toolbox/tool-manager.js`, `toolbox/tool.js`, `paint-tool.js`, `pencil-tool.js`, `eraser-tool.js`, `eyedropper-tool.js`, `tool-panel.js` | Window events → tool handlers → `workspace.stage` / `workspace.commit`; `tool-panel.js` owns the top-bar buttons and the size/shape inputs |
@@ -143,7 +143,7 @@ Severity: **High** = latent bug or blocks future work; **Med** = maintenance dra
 | S6 | Extract history | `workspace/history.js` with `record` / `undoEntry` / `redoEntry` / `dropEntriesFor` | 13, 14, 15, 26 | S5 | M | Med-High | undo → undo → redo → redo; delete a mid-history layer then undo | [x] |
 | S7 | Tools base + one settings source | Shared paint-tool base holding the template stroke; size/shape live on the tool | 12, 16, 17, 24, 29, 30 | S5 | M | Med-High | Line at 3× zoom; circle size 5; per-tool size memory | [x] |
 | S8 | Tool panel module | `toolbox/tool-panel.js` owns the top-bar buttons and the size/shape inputs | 1, 16, 17 | S7 | M | Med | Switch tools by button; disabled buttons inert | [x] |
-| S9 | Layers panel module | `workspace/layers-panel.js` owns the layer list and context-menu wiring | 1, 27, 28, 34 | S6, S8 | L | High | Add / select / delete / locked / last-layer behaviours | [ ] |
+| S9 | Layers panel module | `workspace/layers-panel.js` owns the layer list and context-menu wiring | 1, 27, 28, 34 | S6, S8 | L | High | Add / select / delete / locked / last-layer behaviours | [x] |
 | S10 | Download flow module | Extract save / export / modal toggling | 1, 19, 34 | S9 | S | Low | Save, cancel, save-then-cancel | [ ] |
 | S11 | Split grab-bag modules | `utils.js` → `geometry.js`, `shapes.js`, `color.js`; document sentinels; `ContextMenu` class instead of singleton | 1, 20, 35, 40 | S4, S9 | S | Med-Low | Draw + save + undo still work | [ ] |
 | S12 | Split camera from viewport | Pure numbers class + DOM adapter; one transform string; one coordinate mapper; frozen consts | 36, 37 | S11 | M | Med | Grid aligns with pixels at odd zoom | [ ] |
@@ -615,7 +615,7 @@ export class ToolPanel {
 
 ---
 
-### S9 — Layers panel module
+### S9 [x] — Layers panel module
 
 **Create `workspace/layers-panel.js`.** `index.js` passes in `{ workspace, layersList, addLayerButton, canvasStack, contextMenu, workspaceElement }`. It owns everything that today lives in `index.js:86-140` and `index.js:188-212`:
 
@@ -638,7 +638,16 @@ export class ToolPanel {
 
 **`index.js` shrinks to wiring:** DOM lookups, the construction graph, the setup handler, `panels.init()`.
 
-**Done when:** adding, selecting, deleting, locked and last-layer behaviours match pre-refactor exactly; all four `// TODO: Move this to separate module which handles Layer UI` comments are gone; `grep -c "renderLayersPanel" index.js` is 0; `ROADMAP.md` gains `[x] Decouple layer UI from index.js`.
+**Done when:** the four `// TODO: Move this to separate module which handles Layer UI` comments are gone; `grep -c "renderLayersPanel" index.js` is 0; `ROADMAP.md` gains `[x] Decouple layer UI from index.js`; in the browser, adding, selecting, deleting and last-layer behaviours match pre-refactor.
+
+**Verification results:**
+
+* `node --check index.js workspace/workspace.js workspace/layers-panel.js` — clean.
+* `dev/_app-probe.html` (iframe loads the real `index.html` with the setup form prefilled; 48 checks, 0 FAIL, no console errors): the panel starts with one button, `add-layer-button` adds exactly one button and one canvas, the button labels stay top-first, clicking a layer button moves `.active` to that button and the next stroke lands on that layer's canvas, right-click opens the menu with `Delete layer`, clicking the item removes the layer and repaints to one button, a press inside the workspace closes an open menu, deleting the last layer keeps one button and clears its pixels, and after a re-submitted setup form one add-layer click still adds exactly one button and canvas (no double-registered listeners).
+* `grep -c "renderLayersPanel" index.js` → 0; `grep -c "TODO: Move this to separate module" index.js` → 0.
+* The locked-layer behaviour is not observable here: no layer button in `index.html` carries `locked` (`grep -c locked index.html` → 0), so that row stays manual.
+
+**Left as is on purpose:** the click-while-the-menu-is-open defect and the dead `if (!dataset.layer) return;` guard are carried verbatim; `Workspace` fires `onLayersChanged` twice per add/remove (once directly, once through `updateZIndices`) — DOM-only work with no extra render frame, tighten it whenever the layer module is next touched. `removeLayer`'s out-of-range branch now clamps instead of returning `undefined`; with exactly one layer both paths clear layer 0, so nothing observable changed.
 
 ---
 

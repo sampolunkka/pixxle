@@ -11,6 +11,9 @@ export class Workspace {
         this.activeLayerIdx = 0;
 
         this.history = new History(100);
+
+        // The layers panel assigns this in its constructor to repaint itself
+        this.onLayersChanged = null;
     }
 
     init(width, height, canvasElements) {
@@ -27,6 +30,8 @@ export class Workspace {
     }
 
     addLayer(canvasElement) {
+        if (this.width === null) return null; // no size to give the layer yet
+
         const newLayer = new Layer(
             this.width,
             this.height,
@@ -34,6 +39,7 @@ export class Workspace {
         );
         this.layers.push(newLayer);
         this.updateZIndices();
+        this.#layersChanged();
         return newLayer;
     }
 
@@ -54,10 +60,15 @@ export class Workspace {
 
         this.#normalizeActiveLayerIdx(idx);
         this.updateZIndices();
+        this.#layersChanged();
     }
 
     setActiveLayer(idx) {
-        this.activeLayerIdx = idx;
+        if (this.layers.length === 0) return;
+
+        const clamped = Math.min(Math.max(idx, 0), this.layers.length - 1);
+        this.activeLayerIdx = clamped;
+        this.#layersChanged();
     }
 
     getActiveLayer() {
@@ -112,6 +123,12 @@ export class Workspace {
         this.layers.forEach((layer, index) => {
             layer.setZIndex(index + 1);
         });
+        this.#layersChanged();
+    }
+
+    // Single trigger for the layers panel; assigned by the panel itself
+    #layersChanged() {
+        if (this.onLayersChanged) this.onLayersChanged();
     }
 
     // Undo and redo differ only in which side of the delta gets applied

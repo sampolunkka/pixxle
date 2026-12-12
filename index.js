@@ -1,4 +1,5 @@
 import {Workspace} from './workspace/workspace.js';
+import {LayersPanel} from './workspace/layers-panel.js';
 import {contextMenu} from "./context-menu/custom-context-menu.js";
 import {PencilTool} from "./toolbox/pencil-tool.js";
 import ToolManager from "./toolbox/tool-manager.js";
@@ -58,62 +59,9 @@ const toolManager = new ToolManager(workspace, colorPalette);
 const toolPanel = new ToolPanel({ toolManager, toolButtons, sizeInput: toolSize, shapeSelect: toolShape });
 const inputController = new InputController(toolManager, viewport, workspace);
 
-// TODO: Move this to separate module which handles Layer UI
-function createLayerListItem(index, layer, isActive) {
-    // Name button
-    const item = document.createElement('button');
-
-    item.className = 'button-layer' +
-        (isActive ? ' active' : '') +
-        (layer.locked ? ' locked' : '');
-    item.type = 'button';
-    item.textContent = `${index + 1}`;
-    item.title = item.textContent;
-    item.dataset.layer = index;
-
-    return item;
-}
-
-// TODO: Move this to separate module which handles Layer UI
-function renderLayersPanel() {
-    layersList.innerHTML = '';
-    for (let i = workspace.layers.length - 1; i >= 0; i--) {
-        const layer = workspace.layers[i];
-        const isActive = i === workspace.activeLayerIdx;
-        const item = createLayerListItem(i, layer, isActive);
-        layersList.appendChild(item);
-    }
-}
-
-// TODO: Move this to separate module which handles Layer UI
-document.getElementById('add-layer-button').addEventListener('click', () => {
-    if (!workspace.width) return;
-    const newCanvas = document.createElement('canvas');
-    newCanvas.className = 'workspace-canvas';
-    newCanvas.width = workspace.width;
-    newCanvas.height = workspace.height;
-    // Insert before background canvas in stack
-    canvasStack.appendChild(newCanvas);
-    // Add to workspace
-    workspace.addLayer(newCanvas);
-    renderLayersPanel();
-    workspace.update();
-});
-
-// TODO: Move this to separate module which handles Layer UI
-// Layer selecting
-layersList.addEventListener('click', (e) => {
-    if (!workspace.width) return;
-    const btn = e.target.closest('.button-layer');
-    if (!btn || btn.classList.contains('locked')) return;
-    const match = btn.dataset.layer && btn.dataset.layer.match(/^(\d+)$/);
-    if (match) {
-        Debug.log("Selecting layer", match[1]);
-        const idx = parseInt(match[1], 10);
-        workspace.setActiveLayer(idx);
-        renderLayersPanel();
-    }
-});
+// Layer UI
+const addLayerButton = document.getElementById('add-layer-button');
+const layersPanel = new LayersPanel({ workspace, layersList, addLayerButton, canvasStack, contextMenu, workspaceElement });
 
 // Save / Download
 
@@ -162,32 +110,6 @@ cancelDownloadButton.addEventListener('click', () => {
     downloadForm.classList.add('hidden');
 })
 
-workspaceElement.addEventListener('mousedown', (e) => {
-    if (!contextMenuElement.contains(e.target)) {
-        contextMenuElement.classList.add('hidden');
-        contextMenuElement.innerHTML = '';
-    }
-})
-
-layersList.addEventListener('contextmenu', (e) => {
-    const item = e.target.closest('.button-layer');
-
-    if (!item) return;
-
-    e.preventDefault();
-    contextMenu.open(e.clientX, e.clientY, [
-        {
-            label: 'Delete Layer',
-            onClick: () => {
-                const idx = parseInt(item.dataset.layer, 10);
-                workspace.removeLayer(idx);
-                renderLayersPanel();
-            }
-        }
-    ], item);
-
-});
-
 setupForm.addEventListener('submit', (e) => {
     e.preventDefault();
 
@@ -198,6 +120,7 @@ setupForm.addEventListener('submit', (e) => {
     viewport.init(width, height);
     toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape });
     toolPanel.init();
+    layersPanel.init();
     contextMenu.init(contextMenuElement);
     inputController.init();
 
@@ -208,5 +131,4 @@ setupForm.addEventListener('submit', (e) => {
     paletteContainer.classList.remove('hidden');
     toolsContainer.classList.remove('hidden');
     checkerboard.classList.remove('hidden');
-    renderLayersPanel();
 });
