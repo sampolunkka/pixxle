@@ -10,7 +10,7 @@ export class Layer {
         this.height = height;
         this.locked = locked;
         this.visible = true;
-        this.zIndex = 0;
+        this.zIndex = zIndex;
         this.bgColor = fillColor;
         this.name = '';
         this.stagedIdx = new Set();
