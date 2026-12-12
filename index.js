@@ -2,6 +2,7 @@ import {Workspace} from './workspace/workspace.js';
 import {contextMenu} from "./context-menu/custom-context-menu.js";
 import {PencilTool} from "./toolbox/pencil-tool.js";
 import ToolManager from "./toolbox/tool-manager.js";
+import {ToolPanel} from "./toolbox/tool-panel.js";
 import {EraserTool} from "./toolbox/eraser-tool.js";
 import {ColorPalette} from "./bottom-bar/color-palette.js";
 import {InputController} from "./controller/input-controller.js";
@@ -54,26 +55,8 @@ const viewport = new Viewport({canvasStack, pixelGrid, checkerboard}, 64);
 const workspace = new Workspace();
 const colorPalette = new ColorPalette(paletteContainer, colors);
 const toolManager = new ToolManager(workspace, colorPalette);
+const toolPanel = new ToolPanel({ toolManager, toolButtons, sizeInput: toolSize, shapeSelect: toolShape });
 const inputController = new InputController(toolManager, viewport, workspace);
-
-toolSize.addEventListener('input', () => {
-    if (!toolManager) return;
-    toolManager.setActiveToolSize(Number(toolSize.value));
-});
-
-toolShape.addEventListener('change', () => {
-    if (!toolManager) return;
-    toolManager.setActiveToolShape(toolShape.value);
-});
-
-toolButtons.forEach(btn => {
-    if (btn.classList.contains('disabled')) return;
-    btn.addEventListener('click', () => {
-        toolManager.setActiveTool(btn.dataset.tool);
-        toolButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-    });
-});
 
 // TODO: Move this to separate module which handles Layer UI
 function createLayerListItem(index, layer, isActive) {
@@ -214,6 +197,7 @@ setupForm.addEventListener('submit', (e) => {
     workspace.init(width, height, [foregroundCanvas]);
     viewport.init(width, height);
     toolManager.init(toolsMap, { defaultName: 'pencil', sizeInput: toolSize, shapeSelect: toolShape });
+    toolPanel.init();
     contextMenu.init(contextMenuElement);
     inputController.init();
 
