@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>pixxle self-check</title>
+<p>Open the console: one PASS/FAIL line per check. Nothing here is imported by <code>index.html</code>.</p>
+<script type=module>
+import {History} from '../workspace/history.js';
+
+function check(name, ok, got) {
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok ? '' : `  got ${got}`));
+}
+
+// History: an empty stack yields nothing
+const empty = new History();
+const emptyUndo = empty.undoEntry();
+check('history: empty undoEntry is null', emptyUndo === null, emptyUndo);
+const emptyRedo = empty.redoEntry();
+check('history: empty redoEntry is null', emptyRedo === null, emptyRedo);
+
+// History: undo walks newest-first, redo mirrors the same order back
+const h = new History();
+h.record({ layerId: 1, delta: 'a' });
+h.record({ layerId: 2, delta: 'b' });
+h.record({ layerId: 3, delta: 'c' });
+const firstUndo = h.undoEntry();
+check('history: undoEntry is the newest entry', firstUndo.delta === 'c', firstUndo.delta);
+const secondUndo = h.undoEntry();
+check('history: undoEntry continues oldest', secondUndo.delta === 'b', secondUndo.delta);
+const firstRedo = h.redoEntry();
+check('history: redoEntry mirrors back', firstRedo.delta === 'b', firstRedo.delta);
+const secondRedo = h.redoEntry();
+check('history: redoEntry mirrors newest', secondRedo.delta === 'c', secondRedo.delta);
+check('history: redoEntry past the top is null', h.redoEntry() === null, h.redoEntry());
+
+// History: record() after an undo discards the redo side
+const branched = new History();
+branched.record({ layerId: 1, delta: 'a' });
+branched.record({ layerId: 2, delta: 'b' });
+branched.undoEntry();                 // pointer now sits on 'a'
+branched.record({ layerId: 3, delta: 'c' });
+check('history: record discards redo side', branched.entries.length === 2, branched.entries.length);
+
+// History: dropEntriesFor prunes both sides of the pointer and keeps it consistent
+const dropped = new History();
+dropped.record({ layerId: 1, delta: 'a' });
+dropped.record({ layerId: 2, delta: 'b' });
+dropped.record({ layerId: 3, delta: 'c' });
+dropped.undoEntry();                  // pointer sits on 'b' (applied: a, b)
+dropped.dropEntriesFor(2);
+check('history: dropEntriesFor drops both sides',
+    dropped.entries.map(e => e.delta).join(',') === 'a,c',
+    dropped.entries.map(e => e.delta).join(','));
+check('history: dropEntriesFor moves the pointer down with it', dropped.pointer === 0, dropped.pointer);
+const afterDropUndo = dropped.undoEntry();
+check('history: undo after drop is the entry below the removed one',
+    afterDropUndo.delta === 'a',
+    afterDropUndo && afterDropUndo.delta);
+
+// History: the cap is honoured, oldest entries fall off
+const capped = new History();
+for (let i = 0; i < 101; i++) capped.record({ layerId: 1, delta: `s${i}` });
+check('history: 101 records leave 100 entries', capped.entries.length === 100, capped.entries.length);
+check('history: oldest entry dropped is s0', capped.entries[0].delta === 's1', capped.entries[0].delta);
+check('history: undo still works at the cap', capped.undoEntry().delta === 's100', capped.undoEntry().delta);
+</script>

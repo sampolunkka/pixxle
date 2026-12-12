@@ -1,4 +1,5 @@
 import {Layer} from "./layer.js";
+import {History} from "./history.js";
 import {Debug} from "../debug.js";
 
 export class Workspace {
@@ -9,9 +10,7 @@ export class Workspace {
         this.layers = [];
         this.activeLayerIdx = 0;
 
-        this.actionStack = [];
-        this.actionIndex = -1;
-        this.actionMaxSize = 100;
+        this.history = new History(100);
     }
 
     init(width, height, canvasElements) {
@@ -47,40 +46,13 @@ export class Workspace {
             return;
         }
 
-        /* Handle action stack when removing a layer */
-        const layerId = this.layers[idx].id;
+        // Entries of the removed layer can never be applied again
+        this.history.dropEntriesFor(this.layers[idx].id);
 
-        // Count removed actions in the applied history
-        const removedBeforePointer = this.actionStack
-            .slice(0, this.actionIndex + 1)
-            .filter(action => action.layerId === layerId).length;
-
-        // Remove actions belonging to this layer
-        this.actionStack = this.actionStack.filter(
-            action => action.layerId !== layerId
-        );
-
-        // Adjust pointer
-        this.actionIndex -= removedBeforePointer;
-
-        // Maintain invariant: -1 <= actionIndex < actionStack.length
-        if (this.actionStack.length === 0) {
-            this.actionIndex = -1;
-        }
-
-        // # Remove layer from workspace
         this.layers[idx].canvas.remove();
         this.layers.splice(idx, 1);
 
-        // Keep index in place when removing layers
-        if (this.activeLayerIdx === idx) {
-            this.activeLayerIdx = Math.min(this.layers.length - 1, this.activeLayerIdx);
-        } else if (idx < this.activeLayerIdx) {
-            this.activeLayerIdx = Math.max(0, this.activeLayerIdx - 1);
-        } else {
-            this.activeLayerIdx = Math.min(this.layers.length - 1, this.activeLayerIdx);
-        }
-
+        this.#normalizeActiveLayerIdx(idx);
         this.updateZIndices();
     }
 
@@ -114,64 +86,20 @@ export class Workspace {
         const delta = activeLayer.commit();
         if (delta.after.length === 0) return;
 
-        // Discard redo history
-        this.actionStack.length = this.actionIndex + 1;
-
-        if (this.actionStack.length >= this.actionMaxSize) {
-            this.actionStack.shift();
-            this.actionIndex--;
-        }
-
-        this.actionStack.push({
-            type: 'commit',
+        this.history.record({
             layerId: activeLayer.id,
             delta
         });
 
-        this.actionIndex++;
-        Debug.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex);
+        Debug.log('history recorded', this.history.entries.length, 'entries, pointer', this.history.pointer);
     }
 
-    //TODO: Determine if need own handler for undo/redo
     undo() {
-        if (this.actionIndex < 0) return;
-
-        const action = this.actionStack[this.actionIndex];
-
-        Debug.log('actionStack', this.actionStack, 'actionIndex', this.actionIndex, 'action', action);
-
-        // TODO: Refactor
-        if (action.type === 'commit') {
-            const layer = this.layers.find(l => l.id === action.layerId);
-            if (!layer) { // entry belongs to a layer that has been removed
-                this.actionIndex--;
-                return;
-            }
-            layer.clearStaged();
-            layer.stage(action.delta.before);
-            layer.commit();
-            layer.render();
-        }
-
-        this.actionIndex--;
+        this.#applyDelta(this.history.undoEntry(), false);
     }
 
-    //TODO: Determine if need own handler for undo/redo
     redo() {
-        if (this.actionIndex >= this.actionStack.length - 1) return;
-        this.actionIndex++;
-
-        const action = this.actionStack[this.actionIndex];
-
-        // TODO: Refactor
-        if (action.type === 'commit') {
-            const layer = this.layers.find(l => l.id === action.layerId);
-            if (!layer) return; // entry belongs to a layer that has been removed
-            layer.clearStaged();
-            layer.stage(action.delta.after);
-            layer.commit();
-            layer.render();
-        }
+        this.#applyDelta(this.history.redoEntry(), true);
     }
 
     update() {
@@ -184,5 +112,28 @@ export class Workspace {
         this.layers.forEach((layer, index) => {
             layer.setZIndex(index + 1);
         });
+    }
+
+    // Undo and redo differ only in which side of the delta gets applied
+    #applyDelta(entry, useAfter) {
+        if (!entry) return;
+
+        const layer = this.layers.find(l => l.id === entry.layerId);
+        if (!layer) return; // entry belongs to a layer that has been removed
+
+        layer.clearStaged();
+        layer.stage(entry.delta[useAfter ? 'after' : 'before']);
+        layer.commit();
+        layer.render();
+    }
+
+    // Keep the active layer index pointing at the same layer after a removal
+    #normalizeActiveLayerIdx(removedIdx) {
+        if (removedIdx < this.activeLayerIdx) {
+            // Layers above the removed one shift down by one
+            this.activeLayerIdx = Math.max(0, this.activeLayerIdx - 1);
+        } else {
+            this.activeLayerIdx = Math.min(this.layers.length - 1, this.activeLayerIdx);
+        }
     }
 }
